@@ -647,7 +647,7 @@ export default function Dashboard(): JSX.Element {
                 {response.generation_metadata.provider_used === "not_attempted"
                   ? "not called because retrieval evidence was insufficient"
                   : response.generation_metadata.provider_used === "evidence_fallback"
-                    ? "retrieved evidence fallback (both LLM routes unavailable)"
+                    ? "retrieved evidence excerpts"
                     : `${response.generation_metadata.provider_used}${response.generation_metadata.failover_used ? " (failover used)" : ""}`}
                 {response.generation_metadata.failover_reason ? ` · Groq result: ${formatProviderReason(response.generation_metadata.failover_reason)}` : ""}
               </p>

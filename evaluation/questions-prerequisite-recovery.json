@@ -1,0 +1,6 @@
+{"name":"New predecessor-chain evaluation questions (public course fixture)","questions":[
+{"id":"pc01","split":"held_out","question":"Which topic comes immediately before document access control, and which topic comes before that?","category":"prerequisite","expected_sources":[{"document_name":"identity-security.pdf","page_number":3}],"expected_passage_fragments":["direct prerequisite is authorization","authentication is the foundational prerequisite"],"should_refuse":false},
+{"id":"pc02","split":"held_out","question":"Which topic comes immediately before safe retries, and which topic comes before that?","category":"prerequisite","expected_sources":[{"document_name":"data-reliability.pdf","page_number":3}],"expected_passage_fragments":["direct prerequisite is idempotency","whose prerequisite is transactions"],"should_refuse":false},
+{"id":"pc03","split":"held_out","question":"Which topic comes immediately before ETag, and which topic comes before that?","category":"unsupported_prerequisite","should_refuse":true},
+{"id":"pc04","split":"held_out","question":"Which topic comes immediately before Xylophone Maintenance, and which topic comes before that?","category":"unsupported_prerequisite","should_refuse":true}
+]}

@@ -56,6 +56,30 @@ class SupportingEvidenceTests(unittest.TestCase):
             with self.subTest(question=question):
                 self.assertEqual(supporting_query(question), expected)
 
+    def test_explicit_predecessor_chain_is_ranked_with_its_named_topic(self):
+        from app.services.evidence_facets import primary_rerank_query
+        question = "Which transport topic comes immediately before HTTPS, and which topic comes before that?"
+        focus = "Which transport topics are the direct and foundational prerequisites for HTTPS?"
+        self.assertEqual(primary_rerank_query(question), focus)
+        ambiguous = question.replace("before HTTPS", "before HTTPS in this workflow")
+        self.assertEqual(primary_rerank_query(ambiguous), ambiguous)
+        service = RerankService()
+        calls = []
+
+        def predict(pairs):
+            calls.append(pairs)
+            return [3.] * len(pairs)
+
+        service._model = SimpleNamespace(predict=predict)
+        chunks = [
+            candidate(3, "Study TLS before HTTPS and HTTP before TLS."),
+            candidate(8, "Authorization is a prerequisite for access control. HTTPS protects transport."),
+        ]
+        ranked = service._rerank_locally(question, chunks)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0], [(focus, chunks[0]["text"])])
+        self.assertEqual(prepare_evidence(question, ranked)[0][0]["page_number"], 3)
+
     def test_extra_high_scores_cannot_unlock_a_refused_primary(self):
         primary = candidate(1, 'Unrelated source material.', -10.)
         extra = candidate(2, 'Topical prerequisite material.', supporting=True)

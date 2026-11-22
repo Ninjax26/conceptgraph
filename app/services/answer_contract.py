@@ -75,3 +75,32 @@ def answer_contract_error(answer: str, question: str, sources: list[dict[str, An
     if body == normalize(question):
         return "The provider returned only the question with citations."
     return None
+
+
+# Constrain literal interface/transport identifiers in prose. Matching the
+# reference label alone cannot establish that a named detail occurs on the page.
+_PROTOCOL_DETAIL = re.compile(r"\b([A-Z][A-Z0-9]{1,7}) (?:connections?|protocols?)\b")
+_EVIDENCE_ASSURANCE = re.compile(
+    r"\b(?:evidence |similarity )?(?:threshold|score)\b[^.!?;]*,\s*"
+    r"ensuring (?:that )?only passages that (?:actually )?support the answer are returned\b",
+    re.IGNORECASE,
+)
+
+
+def has_unverified_detail(answer: str, question: str, sources: list[dict[str, Any]]) -> bool:
+    """Check two explicit claim forms; ordinary semantic support needs review."""
+    refs = citation_references(answer, sources)
+    indices = {ref["index"] - 1 for ref in refs if ref["page_valid"]}
+    if not indices:
+        return False
+    passages = [" ".join(str(sources[index].get("supporting_passage") or "").split())
+                for index in sorted(indices)]
+    body = " ".join(_REFERENCE.sub("", answer).split())
+    # A transport or protocol named by the reader may be discussed as missing.
+    for term in _PROTOCOL_DETAIL.findall(body):
+        literal = re.compile(rf"(?<!\w){re.escape(term)}(?!\w)", re.IGNORECASE)
+        if not literal.search(question) and not any(literal.search(passage) for passage in passages):
+            return True
+    return bool(_EVIDENCE_ASSURANCE.search(body) and not any(
+        _EVIDENCE_ASSURANCE.search(passage) for passage in passages
+    ))

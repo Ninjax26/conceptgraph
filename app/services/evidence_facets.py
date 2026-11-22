@@ -19,6 +19,27 @@ def comparison_facets(question: str) -> list[str]:
     return list(match.groups())
 
 
+def prerequisite_chain(question: str) -> tuple[str, str] | None:
+    """Extract the topic kind and target from a two-step predecessor question."""
+    match = re.fullmatch(
+        r"Which ((?:[A-Za-z]+ )?topic) comes immediately before "
+        r"([A-Za-z][A-Za-z0-9-]*(?: [A-Za-z0-9-]+){0,5}), "
+        r"and which topic comes before that[?.]?",
+        question.strip(), re.IGNORECASE,
+    )
+    if not match or _SCOPE_MODIFIER.search(match[2]):
+        return None
+    return match[1].lower(), match[2]
+
+
+def primary_rerank_query(question: str) -> str:
+    chain = prerequisite_chain(question)
+    if chain is None:
+        return question
+    kind, target = chain
+    return f"Which {kind}s are the direct and foundational prerequisites for {target}?"
+
+
 def supporting_query(question: str) -> str | None:
     """One focused topic for an already-supported answer; never an answer rewrite.
 

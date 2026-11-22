@@ -22,7 +22,7 @@ from app.core.exceptions import (
     LLMProviderRequestError,
     LLMProviderUnavailableError,
 )
-from app.services.answer_contract import REFUSAL_TEXT, answer_contract_error, normalize_citation_labels
+from app.services.answer_contract import REFUSAL_TEXT, answer_contract_error, has_unverified_detail, normalize_citation_labels
 from app.services.retrieval_candidates import EVIDENCE_PASSAGE_LIMIT
 from app.services.cerebras_service import cerebras_service
 from app.services.gemini_service import gemini_service
@@ -76,6 +76,18 @@ class SynthesisService:
         question: str,
         graph_context: list[dict[str, Any]],
         sources: list[dict[str, Any]],
+    ) -> GenerationResult:
+        result = await self._generate_with_metadata(question, graph_context, sources)
+        if result.provider_used != "evidence_fallback" and has_unverified_detail(result.answer, question, sources):
+            provider_metrics.record_evidence_fallback()
+            return GenerationResult(
+                self._grounded_evidence_fallback(sources, unverified_detail=True),
+                "evidence_fallback", result.failover_used, result.failover_reason,
+            )
+        return result
+
+    async def _generate_with_metadata(
+        self, question: str, graph_context: list[dict[str, Any]], sources: list[dict[str, Any]],
     ) -> GenerationResult:
         self.validate_provider_configured()
         provider = settings.llm_provider.lower()
@@ -276,7 +288,7 @@ class SynthesisService:
         )
 
     @staticmethod
-    def _grounded_evidence_fallback(sources: list[dict[str, Any]]) -> str:
+    def _grounded_evidence_fallback(sources: list[dict[str, Any]], *, unverified_detail: bool = False) -> str:
         passages: list[str] = []
         for index, source in enumerate(sources[:5], start=1):
             passage = " ".join(str(source.get("supporting_passage") or "").split())
@@ -296,11 +308,14 @@ class SynthesisService:
         if not passages:
             return REFUSAL_TEXT
         limit_note = " Showing only the first 5 sources." if len(sources) > 5 else ""
+        intro = (
+            "A detail in the generated answer could not be verified in its cited passages."
+            " Here are the relevant course excerpts."
+            if unverified_detail else "AI synthesis is temporarily unavailable, so here are the most relevant retrieved course passages."
+        )
         return (
-            "AI synthesis is temporarily unavailable, so here are the most relevant "
-            "retrieved course passages. These are excerpts, not a generated answer; "
-            "they may not cover every requested detail." + limit_note + "\n\n"
-            + "\n\n".join(passages)
+            intro + " These are excerpts, not a generated answer; they may not cover every requested detail."
+            + limit_note + "\n\n" + "\n\n".join(passages)
         )
 
     def _synthesize_with_gemini(

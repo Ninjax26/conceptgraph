@@ -78,6 +78,39 @@ class CitationScopeRevisionTests(unittest.TestCase):
         self.assertFalse(result.failover_used)
         backup.assert_not_called()
 
+    def test_unverified_generated_detail_returns_cited_excerpts_without_another_provider(self):
+        source = dict(SOURCES[0], supporting_passage="A successful connection and HTTP response are needed.")
+        answer = "The browser needs a TCP connection and an HTTP response. [Source 1]"
+        service = SynthesisService()
+        with contract_tests.AnswerProviderContractTests().routes("groq"), \
+                patch.object(service, "_synthesize_with_groq", return_value=answer) as primary, \
+                patch.object(service, "_synthesize_with_gemini") as backup:
+            result = asyncio.run(service.synthesize_with_metadata("What does a browser need?", [], [source]))
+        self.assertEqual(result.provider_used, "evidence_fallback")
+        self.assertIn("could not be verified", result.answer)
+        self.assertIn("A successful connection and HTTP response are needed. [Source 1, p. 3]", result.answer)
+        self.assertNotIn("TCP", result.answer)
+        primary.assert_called_once()
+        backup.assert_not_called()
+
+    def test_named_protocol_is_allowed_when_cited_or_explicitly_requested(self):
+        answer = "A TCP connection is required. [Source 1]"
+        literal = dict(SOURCES[0], supporting_passage=answer.split(" [")[0])
+        self.assertFalse(answer_contract.has_unverified_detail(answer, "Which connection?", [literal]))
+        self.assertTrue(answer_contract.has_unverified_detail(answer, "Which connection?", [SOURCES[0], literal]))
+        self.assertFalse(answer_contract.has_unverified_detail(
+            "The document does not specify a TCP connection. [Source 1]", "Is a TCP connection needed?", SOURCES))
+
+    def test_evidence_assurance_guard_does_not_equate_filtering_with_support(self):
+        source = dict(SOURCES[0], supporting_passage="An evidence threshold can reject weak matches.")
+        overstatement = (
+            "The evidence threshold rejects weak matches, ensuring that only passages that actually "
+            "support the answer are returned."
+        )
+        self.assertTrue(answer_contract.has_unverified_detail(overstatement + " [Source 1]", "How does it rank?", [source]))
+        self.assertFalse(answer_contract.has_unverified_detail(
+            "An evidence threshold can reject weak matches. [Source 1]", "How does it rank?", [source]))
+
     def test_highlights_do_not_turn_truncated_sentences_into_complete_conditions(self):
         source=dict(SOURCES[0],supporting_passage="A receipt does not guarantee "+"delivery "*150)
         self.assertEqual(SynthesisService._source_constraints("receipt",[source]),[])

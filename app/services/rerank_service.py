@@ -1,14 +1,15 @@
 import asyncio
 from collections.abc import Iterable
 import math
+import re
 import logging
 from typing import Any
 
 import httpx
 
 from app.core.config import settings
-from app.services.retrieval_candidates import rerank_passages
-from app.services.evidence_facets import comparison_facets, supporting_query
+from app.services.retrieval_candidates import passage_excerpt, rerank_passages
+from app.services.evidence_facets import comparison_facets, prerequisite_chain, primary_rerank_query, supporting_query
 from app.services.citation_service import prepare_evidence
 from app.services.provider_budget_policy import estimated_reservation
 from app.services.provider_metrics import provider_metrics, record_provider_search_units
@@ -64,6 +65,9 @@ class RerankService:
             raise RuntimeError("COHERE_API_KEY is required when RERANK_PROVIDER=cohere.")
         owns_client = self._client is None
         windows = self._windows(query, chunks)
+        if not windows:
+            return []
+        query = primary_rerank_query(query)
         await reserve_provider_request(
             "cohere",
             operation="rerank",
@@ -141,8 +145,10 @@ class RerankService:
         facets = comparison_facets(query)
         queries = facets or [query]
         plans = [self._windows(part, chunks) for part in queries]
-        pairs = [(part, passage) for part, windows in zip(queries, plans, strict=True)
-                 for _, passage in windows]
+        pairs = [(primary_rerank_query(part), passage)
+                 for part, windows in zip(queries, plans, strict=True) for _, passage in windows]
+        if not pairs:
+            return []
         scores = list(self.model.predict(pairs))
         if len(scores) != len(pairs):
             raise ValueError("The local reranker returned an incomplete score batch.")
@@ -180,6 +186,27 @@ class RerankService:
 
     @staticmethod
     def _windows(query: str, chunks: list[dict[str, Any]]) -> list[tuple[int, str]]:
+        chain = prerequisite_chain(query)
+        if chain is not None:
+            target = re.compile(rf"(?<!\w){re.escape(chain[1])}(?!\w)", re.IGNORECASE)
+            windows = [
+                (index, passage_excerpt(" ".join(str(chunk.get("text", "")).split()), query))
+                for index, chunk in enumerate(chunks)
+            ]
+            def mentions_order(passage: str) -> bool:
+                sentences = re.split(r"(?<=[.!?])\s+", passage)
+                for i, sentence in enumerate(sentences):
+                    if not target.search(sentence):
+                        continue
+                    if re.search(r"\b(?:prerequisites?|before|learn first|study first)\b", sentence, re.I):
+                        return True
+                    if i + 1 < len(sentences) and re.match(
+                        r"(?:Its|Their) (?:direct |immediate )?prerequisite\b", sentences[i + 1], re.I
+                    ):
+                        return True
+                return False
+
+            return [(index, passage) for index, passage in windows if mentions_order(passage)]
         return [(index, passage) for index, chunk in enumerate(chunks)
                 for passage in rerank_passages(str(chunk.get("text", "")), query)]
 
