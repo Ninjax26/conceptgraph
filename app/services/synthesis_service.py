@@ -342,15 +342,16 @@ class SynthesisService:
             "or commonly known. Preserve qualifiers, negation, conditions, optionality and "
             "relationship direction. Keep phrases such as 'in this course' or 'in this "
             "workflow'; a learning prerequisite is not a universal implementation requirement. "
-            "Do not turn a limited observation about one system into a guarantee about "
-            "another system or resource. Check each dependency or guarantee against the "
-            "literal source conditions before writing it; omit unsupported consequences "
-            "and preserve the subject, scope and negation of every retained claim.\n\n"
+            "Use the same level of specificity as the source. Keep general terms general "
+            "unless the excerpt names a protocol, implementation or other specific detail. "
+            "Preserve the strength of the claim: a check that can reject weak matches "
+            "does not guarantee that accepted matches are correct. Check each dependency or guarantee "
+            "against its cited conditions and omit unsupported consequences.\n\n"
             "Answer format: Begin with a direct answer, then the requested details. "
             "For why questions, use the cited evidence to explain the mechanism. If the "
             "excerpts state a limit but give no explanation, say the reason is missing. "
-            "When the source gives a recovery step, keep it distinct from what the original "
-            "operation does and include it only when it helps answer the question. "
+            "If you include a recovery step, distinguish it from the original operation "
+            "and keep the cited conditions for retry, failure or safe repetition. "
             "Prefer one short paragraph or a concise list unless the question needs more. "
             "State the same fact once; do not repeat a list as separate summary, why or "
             "key-points sections. Give the answer itself, not a repetition of the question.\n\n"
@@ -373,7 +374,7 @@ class SynthesisService:
         """Highlight bounded literal conditions, not inferred rules or proof of support."""
         markers = re.compile(
             r"\b(?:in this (?:course|workflow)|does not|do not|cannot|can't|"
-            r"not (?:guarantee|prove|establish|automatically|by itself)|only if|unless|provided that)\b", re.I)
+            r"not (?:guarantee|prove|establish|automatically|by itself)|(?:can|may) (?:also |still )?(?:fail|reject)|only if|unless|provided that)\b", re.I)
         terms = {word.casefold() for word in re.findall(r"\w+", question) if len(word) > 3}
         candidates, seen = [], set()
         for index, source in enumerate(sources[:5], 1):
