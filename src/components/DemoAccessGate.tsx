@@ -119,15 +119,15 @@ export default function DemoAccessGate({ children }: DemoAccessGateProps): JSX.E
   }
 
   return (
-    <main className="min-h-[calc(100vh-64px)] bg-[#f8fafb] px-4 py-10 sm:py-16 dark:bg-[#0B0B0F]">
+    <main className="min-h-[calc(100vh-64px)] sample-studio px-4 py-10 sm:py-16 dark:bg-[#0B0B0F]">
       <div className="mx-auto grid w-full max-w-4xl items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)]">
         <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7 dark:border-white/10 dark:bg-[#15151b]">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-teal-700 dark:text-teal-300">
             <ShieldCheck className="h-4 w-4" aria-hidden="true" /> Reviewer access
           </div>
-          <h1 className="mt-3 text-2xl font-semibold tracking-tight text-ink dark:text-white">Explore the live workspace</h1>
+          <h1 className="mt-3 text-2xl font-semibold tracking-tight text-ink dark:text-white">Manage course documents</h1>
           <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
-            Enter the reviewer code to upload PDFs and use live AI features. This is one shared, temporary portfolio workspace, not a private account.
+            Enter the reviewer code to upload, review, or remove PDFs in the shared workspace.
           </p>
 
           <form onSubmit={(event) => void unlock(event)} className="mt-6 space-y-3">
@@ -171,14 +171,14 @@ export default function DemoAccessGate({ children }: DemoAccessGateProps): JSX.E
           </p>
         </section>
 
-        <aside className="rounded-xl border border-teal-100 bg-teal-50/60 p-5 sm:p-7 dark:border-teal-400/20 dark:bg-teal-400/5">
+        <aside className="rounded-xl border border-[#9bbcaa] bg-[#e2efde] p-5 sm:p-7 dark:border-teal-400/20 dark:bg-teal-400/5">
           <BookOpen className="h-6 w-6 text-teal-700 dark:text-teal-300" aria-hidden="true" />
-          <h2 className="mt-4 text-xl font-semibold tracking-tight text-ink dark:text-white">No code? Start with the sample.</h2>
+          <h2 className="mt-4 text-xl font-semibold tracking-tight text-ink dark:text-white">Explore the public demo</h2>
           <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
-            Explore saved answers, an illustrated concept path, and clickable source PDFs. It works without a login or live AI request.
+            Explore saved answers, concept paths, and their source PDFs.
           </p>
           <a href="/sample" className="mt-5 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-teal-800 underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 dark:text-teal-300">
-            Explore public sample <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            Open public demo <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </a>
         </aside>
       </div>

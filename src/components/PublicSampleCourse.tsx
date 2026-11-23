@@ -14,10 +14,10 @@ const ConceptGraphCanvas = lazy(() => import("@/components/ConceptGraphCanvas"))
 
 export default function PublicSampleCourse(): JSX.Element {
   const [showLive, setShowLive] = useState(false);
-  return <div className="space-y-4">
+  return <div className="mx-auto max-w-7xl space-y-4">
     <SavedSampleCourse />
     <button type="button" aria-expanded={showLive} onClick={() => setShowLive(!showLive)}
-      className="text-sm text-teal-700 underline underline-offset-4">
+      className="min-h-11 px-2 text-sm font-medium text-teal-800 underline underline-offset-4 dark:text-teal-200">
       {showLive ? "Hide live sample" : "Explore the live uploaded course (requires server connection)"}
     </button>
     {showLive ? <LiveSampleCourse /> : null}

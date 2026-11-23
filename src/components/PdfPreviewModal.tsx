@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { X, ExternalLink } from "lucide-react";
 
 interface PdfPreviewModalProps {
@@ -13,10 +14,18 @@ export default function PdfPreviewModal({
   previewUrl,
   title,
 }: PdfPreviewModalProps): JSX.Element | null {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog || !isOpen) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [isOpen]);
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/70 p-2 backdrop-blur-sm sm:p-4">
+    <dialog ref={dialogRef} aria-label={title} onCancel={(event) => { event.preventDefault(); onClose(); }}
+      className="m-auto w-[calc(100%-1rem)] max-w-6xl overflow-visible rounded-md bg-transparent p-0 backdrop:bg-slate-950/70 backdrop:backdrop-blur-sm">
       <div className="flex h-[85vh] w-full max-w-6xl flex-col overflow-hidden rounded-md border border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-[#0B0B0F]">
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 dark:border-white/10">
           <div className="min-w-0 flex-1 basis-40">
@@ -52,6 +61,6 @@ export default function PdfPreviewModal({
           title={title}
         />
       </div>
-    </div>
+    </dialog>
   );
 }

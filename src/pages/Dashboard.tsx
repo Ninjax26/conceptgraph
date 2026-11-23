@@ -413,7 +413,7 @@ export default function Dashboard(): JSX.Element {
   }
 
   return (
-    <main className="mx-auto grid min-h-[calc(100vh-104px)] w-full max-w-[1800px] grid-cols-1 content-start items-start gap-4 bg-slate-50/60 p-4 lg:grid-cols-[minmax(360px,420px)_minmax(0,1fr)] lg:p-6 xl:grid-cols-[minmax(380px,440px)_minmax(0,1fr)]">
+    <main className="mx-auto grid min-h-[calc(100vh-104px)] w-full max-w-[1800px] grid-cols-1 content-start items-start gap-4 bg-[#f8f8f2] p-4 lg:grid-cols-[minmax(360px,420px)_minmax(0,1fr)] lg:p-6 xl:grid-cols-[minmax(380px,440px)_minmax(0,1fr)]">
       {graphAvailable === false ? (
         <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950 lg:col-span-2">
           <span className="font-semibold">Graph database unavailable.</span> Existing graph views and new graph builds may fail. PDF passage search can still work. Check the Neo4j service and its connection settings before retrying graph builds.
@@ -480,10 +480,10 @@ export default function Dashboard(): JSX.Element {
         </div>
       ) : null}
       <section className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-panel">
-        <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/70 p-4">
+        <div className="flex items-center justify-between gap-3 border-b border-[#345344] bg-[#17382d] p-5">
           <div>
-            <h1 className="text-base font-semibold text-ink">Course workspace</h1>
-            <p className="mt-1 text-xs text-slate-500">Choose a course, ask a question, and inspect its sources.</p>
+            <h1 className="text-xl font-semibold tracking-tight text-white">Course workspace</h1>
+            <p className="mt-1 text-xs text-[#c9dacf]">Choose a course, ask a question, and inspect its sources.</p>
           </div>
           <button type="button" onClick={() => setIsUploadModalOpen(true)} disabled={graphAvailable === false} title={graphAvailable === false ? "Restore Neo4j before uploading a PDF" : undefined} className="shrink-0 rounded-md bg-teal-700 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-slate-400">Add PDF</button>
         </div>
@@ -931,7 +931,7 @@ export default function Dashboard(): JSX.Element {
         <div className="mb-3 flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-base font-semibold text-ink">Concept map</h1>
+              <h1 className="text-xl font-semibold tracking-tight text-[#17382d]">Concept map</h1>
               {selectedCourse ? (
                 <span className="max-w-64 truncate rounded-full bg-teal-50 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-teal-700">
                   {selectedCourse.course_name}
