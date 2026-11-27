@@ -6,6 +6,7 @@ from app.services.evidence_trace import EvidenceTrace, fingerprint
 from app.services.retrieval_candidates import identifier_supported, identifier_terms, passage_excerpt
 from app.services.evidence_facets import comparison_facets
 from app.services.fact_support import FactRequest, requested_facts, supports_fact
+from app.services.quantity_support import quantity_refusal
 
 
 def _source_passage(chunk: dict[str, Any]) -> str:
@@ -287,6 +288,11 @@ def _prepare_primary_evidence(question: str, chunks: list[dict[str, Any]], *, tr
     if not _facts_verified(facts, sources, trace):
         return finish([], {"level": "insufficient", "score": 0.0, "evidence_count": 0,
                            "reason": "The requested equipment fact is not explicitly supported by the cited passages."}, "requested_fact_missing")
+    quantity_reason = quantity_refusal(question, sources) if sources else None
+    if quantity_reason:
+        if trace is not None:
+            trace.record("quantity_coverage", "missing_requested_quantity", source_count=len(sources))
+        return finish([], {"level": "insufficient", "score": 0.0, "evidence_count": 0, "reason": quantity_reason}, "requested_quantity_missing")
     if required and not all(any(identifier_supported(term, source["supporting_passage"]) for source in sources) for term in required):
         return finish([], {"level": "insufficient", "score": 0.0, "evidence_count": 0,
                     "reason": "The requested identifiers could not be verified in the cited passages."}, "missing_cited_identifiers")
