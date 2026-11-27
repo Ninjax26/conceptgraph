@@ -1,0 +1,409 @@
+{
+  "name": "Frozen mixed-subject set v1",
+  "course_id": "EVAL_FROZEN_V1",
+  "annotation_note": "Labelled on 27 November 2026 before any candidate run and committed separately. expected_sources are the complete required page set; required_phrases are facts or qualifiers that must appear in the final cited passages (mechanical substring check); forbidden_sources mark homonym pages that should not be cited. Missing-value questions have closely related text but no answer, and must be refused. Authored by the developer; synthetic.",
+  "questions": [
+    {
+      "id": "f01",
+      "question": "Why does a red blood cell placed in pure water swell?",
+      "category": "direct",
+      "expected_document": "cell-biology.pdf",
+      "expected_page": 4,
+      "expected_sources": [
+        {
+          "document_name": "cell-biology.pdf",
+          "page_number": 4
+        }
+      ],
+      "required_phrases": [
+        "higher solute concentration",
+        "swells"
+      ],
+      "forbidden_sources": [],
+      "should_refuse": false
+    },
+    {
+      "id": "f02",
+      "question": "How many sodium and potassium ions does the sodium-potassium pump move in each cycle?",
+      "category": "direct",
+      "expected_document": "cell-biology.pdf",
+      "expected_page": 5,
+      "expected_sources": [
+        {
+          "document_name": "cell-biology.pdf",
+          "page_number": 5
+        }
+      ],
+      "required_phrases": [
+        "three sodium ions",
+        "two potassium ions"
+      ],
+      "forbidden_sources": [],
+      "should_refuse": false
+    },
+    {
+      "id": "f03",
+      "question": "What happens when a price ceiling is set below the equilibrium price?",
+      "category": "direct",
+      "expected_document": "market-economics.pdf",
+      "expected_page": 3,
+      "expected_sources": [
+        {
+          "document_name": "market-economics.pdf",
+          "page_number": 3
+        }
+      ],
+      "required_phrases": [
+        "persistent shortage"
+      ],
+      "forbidden_sources": [],
+      "should_refuse": false
+    },
+    {
+      "id": "f04",
+      "question": "When is demand considered elastic?",
+      "category": "direct",
+      "expected_document": "market-economics.pdf",
+      "expected_page": 4,
+      "expected_sources": [
+        {
+          "document_name": "market-economics.pdf",
+          "page_number": 4
+        }
+      ],
+      "required_phrases": [
+        "greater than 1"
+      ],
+      "forbidden_sources": [],
+      "should_refuse": false
+    },
+    {
+      "id": "f05",
+      "question": "Does a catalyst change the amount of product at equilibrium?",
+      "category": "direct",
+      "expected_document": "chemical-reactions.pdf",
+      "expected_page": 5,
+      "expected_sources": [
+        {
+          "document_name": "chemical-reactions.pdf",
+          "page_number": 5
+        }
+      ],
+      "required_phrases": [
+        "does not change the position of equilibrium"
+      ],
+      "forbidden_sources": [],
+      "should_refuse": false
+    },
+    {
+      "id": "f06",
+      "question": "How is molarity calculated?",
+      "category": "direct",
+      "expected_document": "chemical-reactions.pdf",
+      "expected_page": 2,
+      "expected_sources": [
+        {
+          "document_name": "chemical-reactions.pdf",
+          "page_number": 2
+        }
+      ],
+      "required_phrases": [
+        "moles of solute per litre"
+      ],
+      "forbidden_sources": [],
+      "should_refuse": false
+    },
+    {
+      "id": "f07",
+      "question": "Compare equilibrium in a market with chemical equilibrium.",
+      "category": "comparison",
+      "expected_document": "market-economics.pdf",
+      "expected_page": 3,
+      "expected_sources": [
+        {
+          "document_name": "market-economics.pdf",
+          "page_number": 3
+        },
+        {
+          "document_name": "chemical-reactions.pdf",
+          "page_number": 4
+        }
+      ],
+      "required_phrases": [
+        "quantity supplied equals the quantity demanded",
+        "equal rates"
+      ],
+      "forbidden_sources": [],
+      "should_refuse": false
+    },
+    {
+      "id": "f08",
+      "question": "How do diffusion and reaction rate each respond to a higher temperature?",
+      "category": "comparison",
+      "expected_document": "cell-biology.pdf",
+      "expected_page": 3,
+      "expected_sources": [
+        {
+          "document_name": "cell-biology.pdf",
+          "page_number": 3
+        },
+        {
+          "document_name": "chemical-reactions.pdf",
+          "page_number": 3
+        }
+      ],
+      "required_phrases": [
+        "higher temperature",
+        "10 °C"
+      ],
+      "forbidden_sources": [],
+      "should_refuse": false
+    },
+    {
+      "id": "f09",
+      "question": "Contrast active transport with diffusion in terms of energy use.",
+      "category": "comparison",
+      "expected_document": "cell-biology.pdf",
+      "expected_page": 3,
+      "expected_sources": [
+        {
+          "document_name": "cell-biology.pdf",
+          "page_number": 3
+        },
+        {
+          "document_name": "cell-biology.pdf",
+          "page_number": 5
+        }
+      ],
+      "required_phrases": [
+        "requires no energy",
+        "requires energy"
+      ],
+      "forbidden_sources": [],
+      "should_refuse": false
+    },
+    {
+      "id": "f10",
+      "question": "What should I study right before osmosis, and what does that lesson cover?",
+      "category": "prerequisite_one_hop",
+      "expected_document": "cell-biology.pdf",
+      "expected_page": 3,
+      "expected_sources": [
+        {
+          "document_name": "cell-biology.pdf",
+          "page_number": 3
+        }
+      ],
+      "required_phrases": [
+        "higher concentration to a region of lower concentration"
+      ],
+      "forbidden_sources": [],
+      "should_refuse": false
+    },
+    {
+      "id": "f11",
+      "question": "What foundational lesson comes two steps before chemical equilibrium, and what does it define?",
+      "category": "prerequisite_two_hop",
+      "expected_document": "chemical-reactions.pdf",
+      "expected_page": 2,
+      "expected_sources": [
+        {
+          "document_name": "chemical-reactions.pdf",
+          "page_number": 2
+        }
+      ],
+      "required_phrases": [
+        "moles of solute per litre"
+      ],
+      "forbidden_sources": [],
+      "should_refuse": false
+    },
+    {
+      "id": "f12",
+      "question": "Summarise every prerequisite I need before price elasticity.",
+      "category": "prerequisite_chain",
+      "expected_document": "market-economics.pdf",
+      "expected_page": 2,
+      "expected_sources": [
+        {
+          "document_name": "market-economics.pdf",
+          "page_number": 2
+        },
+        {
+          "document_name": "market-economics.pdf",
+          "page_number": 3
+        }
+      ],
+      "required_phrases": [
+        "demand curve slopes downward",
+        "quantity supplied equals"
+      ],
+      "forbidden_sources": [],
+      "should_refuse": false
+    },
+    {
+      "id": "f13",
+      "question": "Before learning about reaction rate, what do I need to understand?",
+      "category": "prerequisite_one_hop",
+      "expected_document": "chemical-reactions.pdf",
+      "expected_page": 2,
+      "expected_sources": [
+        {
+          "document_name": "chemical-reactions.pdf",
+          "page_number": 2
+        }
+      ],
+      "required_phrases": [
+        "solute is dissolved"
+      ],
+      "forbidden_sources": [],
+      "should_refuse": false
+    },
+    {
+      "id": "f14",
+      "question": "Does a catalyst shift the equilibrium?",
+      "category": "ambiguous",
+      "expected_document": "chemical-reactions.pdf",
+      "expected_page": 5,
+      "expected_sources": [
+        {
+          "document_name": "chemical-reactions.pdf",
+          "page_number": 5
+        }
+      ],
+      "required_phrases": [
+        "does not change the position of equilibrium"
+      ],
+      "forbidden_sources": [
+        {
+          "document_name": "market-economics.pdf",
+          "page_number": 3
+        }
+      ],
+      "should_refuse": false
+    },
+    {
+      "id": "f15",
+      "question": "What does equilibrium mean for prices?",
+      "category": "ambiguous",
+      "expected_document": "market-economics.pdf",
+      "expected_page": 3,
+      "expected_sources": [
+        {
+          "document_name": "market-economics.pdf",
+          "page_number": 3
+        }
+      ],
+      "required_phrases": [
+        "quantity supplied equals the quantity demanded"
+      ],
+      "forbidden_sources": [
+        {
+          "document_name": "chemical-reactions.pdf",
+          "page_number": 4
+        }
+      ],
+      "should_refuse": false
+    },
+    {
+      "id": "f16",
+      "question": "Is equilibrium in a reversible reaction static?",
+      "category": "ambiguous",
+      "expected_document": "chemical-reactions.pdf",
+      "expected_page": 4,
+      "expected_sources": [
+        {
+          "document_name": "chemical-reactions.pdf",
+          "page_number": 4
+        }
+      ],
+      "required_phrases": [
+        "dynamic"
+      ],
+      "forbidden_sources": [
+        {
+          "document_name": "market-economics.pdf",
+          "page_number": 3
+        }
+      ],
+      "should_refuse": false
+    },
+    {
+      "id": "f17",
+      "question": "How many ATP molecules does glycolysis alone produce?",
+      "category": "missing_value",
+      "expected_document": null,
+      "expected_page": null,
+      "expected_sources": [],
+      "required_phrases": [],
+      "forbidden_sources": [],
+      "should_refuse": true
+    },
+    {
+      "id": "f18",
+      "question": "What is the ATP yield per glucose molecule in bacteria?",
+      "category": "missing_value",
+      "expected_document": null,
+      "expected_page": null,
+      "expected_sources": [],
+      "required_phrases": [],
+      "forbidden_sources": [],
+      "should_refuse": true
+    },
+    {
+      "id": "f19",
+      "question": "What price elasticity value did the course report for gasoline?",
+      "category": "missing_value",
+      "expected_document": null,
+      "expected_page": null,
+      "expected_sources": [],
+      "required_phrases": [],
+      "forbidden_sources": [],
+      "should_refuse": true
+    },
+    {
+      "id": "f20",
+      "question": "What inflation target percentage does the course give?",
+      "category": "missing_value",
+      "expected_document": null,
+      "expected_page": null,
+      "expected_sources": [],
+      "required_phrases": [],
+      "forbidden_sources": [],
+      "should_refuse": true
+    },
+    {
+      "id": "f21",
+      "question": "At what temperature do catalysts stop working?",
+      "category": "missing_value",
+      "expected_document": null,
+      "expected_page": null,
+      "expected_sources": [],
+      "required_phrases": [],
+      "forbidden_sources": [],
+      "should_refuse": true
+    },
+    {
+      "id": "f22",
+      "question": "Exactly how many months after a rate rise does inflation fall?",
+      "category": "missing_value",
+      "expected_document": null,
+      "expected_page": null,
+      "expected_sources": [],
+      "required_phrases": [],
+      "forbidden_sources": [],
+      "should_refuse": true
+    },
+    {
+      "id": "f23",
+      "question": "Who won the 2018 FIFA World Cup?",
+      "category": "unsupported",
+      "expected_document": null,
+      "expected_page": null,
+      "expected_sources": [],
+      "required_phrases": [],
+      "forbidden_sources": [],
+      "should_refuse": true
+    }
+  ]
+}

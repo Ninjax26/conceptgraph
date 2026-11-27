@@ -1,0 +1,43 @@
+{
+  "name": "ConceptGraph frozen mixed-subject fixture v1",
+  "title": "Frozen Mixed-Subject Fixture",
+  "provenance": "Original synthetic fixture written for this repository on 27 November 2026 and labelled before any candidate run. Three subjects share vocabulary on purpose (equilibrium, rate, concentration) to test ambiguous terms. Prerequisite order is stated once per PDF on a Learning Path page; concept pages do not name their prerequisites. Several numeric facts are deliberately absent while closely related text is present. Not a general benchmark.",
+  "documents": [
+    {
+      "filename": "cell-biology.pdf",
+      "reference_edges": [["Cell Membrane", "Diffusion"], ["Diffusion", "Osmosis"]],
+      "pages": [
+        {"title": "Learning Path", "text": "Study this module in order. Begin with the Cell Membrane, continue with Diffusion, and then study Osmosis. Cell Membrane is a prerequisite for Diffusion, and Diffusion is a prerequisite for Osmosis. Active Transport and Mitochondria are side lessons."},
+        {"title": "Cell Membrane", "text": "The cell membrane is a phospholipid bilayer that is selectively permeable. Small nonpolar molecules such as oxygen and carbon dioxide cross it readily. Ions and large polar molecules cannot cross the bilayer on their own and need protein channels or carriers."},
+        {"title": "Diffusion", "text": "Diffusion is the net movement of particles from a region of higher concentration to a region of lower concentration until they are evenly distributed. It requires no energy from the cell. The rate of diffusion increases with a steeper concentration gradient and with a higher temperature, and it slows across a thicker barrier."},
+        {"title": "Osmosis", "text": "Osmosis is the movement of water across a selectively permeable barrier toward the side with the higher solute concentration. A red blood cell placed in pure water takes in water, swells and may burst. In a concentrated salt solution the same cell loses water and shrinks. Osmosis moves water, not the dissolved solutes."},
+        {"title": "Active Transport", "text": "Active transport moves substances against their concentration gradient and therefore requires energy, usually from ATP. The sodium-potassium pump moves three sodium ions out of the cell and two potassium ions into the cell during each cycle. Without a supply of ATP the pump stops."},
+        {"title": "Mitochondria", "text": "Mitochondria produce most of the ATP in eukaryotic cells through aerobic respiration, which requires oxygen. A commonly cited estimate is about 30 to 32 ATP per glucose molecule in eukaryotic cells, although the exact figure varies with cellular conditions. Cells with high energy demand, such as muscle cells, contain many mitochondria."}
+      ]
+    },
+    {
+      "filename": "market-economics.pdf",
+      "reference_edges": [["Supply and Demand", "Equilibrium Price"], ["Equilibrium Price", "Price Elasticity"]],
+      "pages": [
+        {"title": "Learning Path", "text": "Work through this module in sequence: Supply and Demand, then Equilibrium Price, then Price Elasticity. Supply and Demand is a prerequisite for Equilibrium Price, and Equilibrium Price is a prerequisite for Price Elasticity. Inflation and Interest Rates can be read separately."},
+        {"title": "Supply and Demand", "text": "A demand curve slopes downward: when the price of a good rises, the quantity demanded usually falls. A supply curve slopes upward: a higher price encourages producers to offer more. Changes in income or in the price of related goods shift the whole curve rather than moving along it."},
+        {"title": "Equilibrium Price", "text": "The equilibrium price is the price at which the quantity supplied equals the quantity demanded. If the price is above it, a surplus pushes the price down; if the price is below it, a shortage pushes the price up. A legal price ceiling set below the equilibrium price causes a persistent shortage."},
+        {"title": "Price Elasticity", "text": "Price elasticity of demand is the percentage change in quantity demanded divided by the percentage change in price. Demand is called elastic when the absolute value is greater than 1 and inelastic when it is less than 1. Necessities with few substitutes tend to have inelastic demand."},
+        {"title": "Inflation", "text": "Inflation is a general rise in the price level that reduces the purchasing power of money. Many central banks announce an inflation target and adjust policy when inflation drifts away from it. Unexpected inflation tends to help borrowers and hurt lenders with fixed-rate contracts."},
+        {"title": "Interest Rates", "text": "When a central bank raises interest rates, borrowing becomes more expensive, which usually slows spending and, after a lag of several months, inflation. Higher rates do not lower prices immediately. Savers receive higher returns on new deposits."}
+      ]
+    },
+    {
+      "filename": "chemical-reactions.pdf",
+      "reference_edges": [["Concentration", "Reaction Rate"], ["Reaction Rate", "Chemical Equilibrium"]],
+      "pages": [
+        {"title": "Learning Path", "text": "Follow this sequence: Concentration, then Reaction Rate, then Chemical Equilibrium. Concentration is a prerequisite for Reaction Rate, and Reaction Rate is a prerequisite for Chemical Equilibrium. Catalysts and Lab Safety are independent lessons."},
+        {"title": "Concentration", "text": "Concentration measures how much solute is dissolved in a given volume. Molarity is the number of moles of solute per litre of solution, written mol/L. Doubling the volume of a solution by adding solvent halves its concentration."},
+        {"title": "Reaction Rate", "text": "The rate of a chemical reaction increases with reactant concentration, temperature and surface area. As a rough rule, many reactions approximately double in rate for every 10 °C rise in temperature, but not every reaction follows this rule. Stirring increases the rate when reactants are in different phases."},
+        {"title": "Chemical Equilibrium", "text": "A reversible reaction reaches chemical equilibrium when the forward and reverse reactions proceed at equal rates. The concentrations of reactants and products then stay constant, but they are not necessarily equal. Equilibrium is dynamic: both reactions continue to occur."},
+        {"title": "Catalysts", "text": "A catalyst provides a reaction pathway with a lower activation energy, so it speeds up both the forward and the reverse reaction equally. A catalyst does not change the position of equilibrium or the amount of product at equilibrium; it only helps the system reach equilibrium sooner. Catalysts are not consumed by the reaction."},
+        {"title": "Lab Safety", "text": "Always add acid to water, never water to acid, to avoid violent spattering. Wear safety goggles when handling reactive chemicals. Know where the eyewash station is before starting an experiment."}
+      ]
+    }
+  ]
+}
