@@ -233,3 +233,48 @@
   animation: hero-mark 700ms 350ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 @keyframes hero-mark { from { background-size: 0% 0.42em; } to { background-size: 100% 0.42em; } }
+
+/* ---------- Landing: deep-lapis band and the restored laptop reveal ----------
+ * Uses existing palette values only: #2B3D9B (light accent), #10163F (dark
+ * accent foreground) and #A3B3FF (dark accent) for the restrained glow. */
+.lapis-band { background: #2B3D9B; color: #FFFEFB; }
+.dark .lapis-band { background: #10163F; color: #ECEAE4; }
+.lapis-band :where(a, button):focus-visible { outline-color: #F6E3A1; }
+
+.mac-runway { position: relative; height: 230svh; }
+.mac-stage {
+  position: sticky; top: 56px; height: calc(100svh - 56px);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: clamp(1rem, 3.5svh, 2.5rem); overflow: clip;
+}
+.mac-device {
+  position: relative; width: min(90%, 76rem, calc(150svh - 14rem));
+  perspective: 1600px; transform-origin: center top; will-change: transform;
+}
+.mac-display {
+  position: relative; z-index: 1; padding: clamp(4px, 0.55vw, 9px);
+  background: #111214; border: 1px solid #3a3d45;
+  border-radius: clamp(8px, 1.2vw, 18px);
+  box-shadow: 0 24px 60px -24px rgb(0 0 0 / 0.55);
+  transform-origin: center bottom; will-change: transform;
+}
+.mac-display img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; object-position: top left; border-radius: clamp(5px, 0.8vw, 11px); }
+.mac-deck { position: absolute; inset: 100% 0 auto; aspect-ratio: 512 / 352; transform-origin: top center; pointer-events: none; }
+.mac-keyboard { position: relative; width: 512px; height: 352px; overflow: hidden; transform-origin: top left; border-radius: 0 0 16px 16px; background: #d6dbd9; }
+.mac-glow {
+  position: absolute; inset: -12% -8% -18%; z-index: 0; pointer-events: none;
+  background: radial-gradient(closest-side, rgb(163 179 255 / 0.55), rgb(163 179 255 / 0.18) 55%, transparent 78%);
+  filter: blur(24px);
+}
+.mac-static { padding-block: 4rem 5rem; }
+
+/* Hero graph: trace the expansion from the question back through prerequisites. */
+.hg-trace { stroke-dasharray: 140; stroke-dashoffset: 140; animation: hg-draw 520ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.hg-fade { opacity: 0; animation: hg-fade-in 360ms ease-out forwards; }
+@keyframes hg-draw { to { stroke-dashoffset: 0; } }
+@keyframes hg-fade-in { to { opacity: 1; } }
+.hg-node:focus-visible .hg-focus { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .hg-trace { stroke-dasharray: none; stroke-dashoffset: 0; animation: none; }
+  .hg-fade { opacity: 1; animation: none; }
+}
