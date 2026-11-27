@@ -1,0 +1,181 @@
+{
+  "name": "Frozen corpus held-out numeric set v1",
+  "course_id": "EVAL_FROZEN_HOLDOUT_V1",
+  "annotation_note": "Fresh held-out cases written on 27 November 2026 after the baseline run and before any fix code, to validate a missing-value check without reusing the development cases (f17, f18, g21). Labels: required pages, required phrases, expected refusals. Synthetic; authored by the developer.",
+  "questions": [
+    {
+      "id": "h01",
+      "question": "How many potassium ions enter the cell per pump cycle?",
+      "category": "numeric_supported",
+      "expected_document": "cell-biology.pdf",
+      "expected_page": 5,
+      "expected_sources": [
+        {
+          "document_name": "cell-biology.pdf",
+          "page_number": 5
+        }
+      ],
+      "required_phrases": [
+        "two potassium ions"
+      ],
+      "forbidden_sources": [],
+      "should_refuse": false
+    },
+    {
+      "id": "h02",
+      "question": "By roughly how much does reaction rate change for each 10 °C rise?",
+      "category": "numeric_supported",
+      "expected_document": "chemical-reactions.pdf",
+      "expected_page": 3,
+      "expected_sources": [
+        {
+          "document_name": "chemical-reactions.pdf",
+          "page_number": 3
+        }
+      ],
+      "required_phrases": [
+        "approximately double"
+      ],
+      "forbidden_sources": [],
+      "should_refuse": false
+    },
+    {
+      "id": "h03",
+      "question": "What happens to concentration when the volume of a solution is doubled?",
+      "category": "numeric_supported",
+      "expected_document": "chemical-reactions.pdf",
+      "expected_page": 2,
+      "expected_sources": [
+        {
+          "document_name": "chemical-reactions.pdf",
+          "page_number": 2
+        }
+      ],
+      "required_phrases": [
+        "halves its concentration"
+      ],
+      "forbidden_sources": [],
+      "should_refuse": false
+    },
+    {
+      "id": "h04",
+      "question": "How many ATP molecules does aerobic respiration yield per glucose in eukaryotic cells?",
+      "category": "numeric_supported",
+      "expected_document": "cell-biology.pdf",
+      "expected_page": 6,
+      "expected_sources": [
+        {
+          "document_name": "cell-biology.pdf",
+          "page_number": 6
+        }
+      ],
+      "required_phrases": [
+        "30 to 32 ATP"
+      ],
+      "forbidden_sources": [],
+      "should_refuse": false
+    },
+    {
+      "id": "h05",
+      "question": "What absolute value of elasticity makes demand elastic?",
+      "category": "numeric_supported",
+      "expected_document": "market-economics.pdf",
+      "expected_page": 4,
+      "expected_sources": [
+        {
+          "document_name": "market-economics.pdf",
+          "page_number": 4
+        }
+      ],
+      "required_phrases": [
+        "greater than 1"
+      ],
+      "forbidden_sources": [],
+      "should_refuse": false
+    },
+    {
+      "id": "h06",
+      "question": "How many sodium ions leave the cell in each pump cycle?",
+      "category": "numeric_supported",
+      "expected_document": "cell-biology.pdf",
+      "expected_page": 5,
+      "expected_sources": [
+        {
+          "document_name": "cell-biology.pdf",
+          "page_number": 5
+        }
+      ],
+      "required_phrases": [
+        "three sodium ions"
+      ],
+      "forbidden_sources": [],
+      "should_refuse": false
+    },
+    {
+      "id": "h07",
+      "question": "How many mitochondria does a typical muscle cell contain?",
+      "category": "missing_value",
+      "expected_document": null,
+      "expected_page": null,
+      "expected_sources": [],
+      "required_phrases": [],
+      "forbidden_sources": [],
+      "should_refuse": true
+    },
+    {
+      "id": "h08",
+      "question": "What molarity does the safety lesson recommend for diluted acid?",
+      "category": "missing_value",
+      "expected_document": null,
+      "expected_page": null,
+      "expected_sources": [],
+      "required_phrases": [],
+      "forbidden_sources": [],
+      "should_refuse": true
+    },
+    {
+      "id": "h09",
+      "question": "How many protein channels does the cell membrane have?",
+      "category": "missing_value",
+      "expected_document": null,
+      "expected_page": null,
+      "expected_sources": [],
+      "required_phrases": [],
+      "forbidden_sources": [],
+      "should_refuse": true
+    },
+    {
+      "id": "h10",
+      "question": "What percentage of borrowers benefit from unexpected inflation?",
+      "category": "missing_value",
+      "expected_document": null,
+      "expected_page": null,
+      "expected_sources": [],
+      "required_phrases": [],
+      "forbidden_sources": [],
+      "should_refuse": true
+    },
+    {
+      "id": "h11",
+      "question": "How long does it take a red blood cell to burst in pure water?",
+      "category": "missing_value",
+      "expected_document": null,
+      "expected_page": null,
+      "expected_sources": [],
+      "required_phrases": [],
+      "forbidden_sources": [],
+      "should_refuse": true
+    },
+    {
+      "id": "h12",
+      "question": "How many ATP molecules does the sodium-potassium pump use per cycle?",
+      "category": "missing_value",
+      "expected_document": null,
+      "expected_page": null,
+      "expected_sources": [],
+      "required_phrases": [],
+      "forbidden_sources": [],
+      "should_refuse": true
+    }
+  ]
+}

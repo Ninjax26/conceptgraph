@@ -1,0 +1,65 @@
+{
+  "name": "Computing corpus held-out numeric set v1",
+  "course_id": "EVAL_COMPUTING_HOLDOUT_V1",
+  "annotation_note": "Fresh held-out cases written on 27 November 2026 after the baseline run and before any fix code, to validate a missing-value check without reusing the development cases (f17, f18, g21). Labels: required pages, required phrases, expected refusals. Synthetic; authored by the developer.",
+  "questions": [
+    {
+      "id": "c01",
+      "question": "How many seconds does a Retry-After header tell the client to wait?",
+      "category": "missing_value",
+      "expected_document": null,
+      "expected_page": null,
+      "expected_sources": [],
+      "required_phrases": [],
+      "forbidden_sources": [],
+      "should_refuse": true
+    },
+    {
+      "id": "c02",
+      "question": "How long can a resolver reuse a cached DNS answer?",
+      "category": "numeric_supported",
+      "expected_document": "web-foundations.pdf",
+      "expected_page": 4,
+      "expected_sources": [
+        {
+          "document_name": "web-foundations.pdf",
+          "page_number": 4
+        }
+      ],
+      "required_phrases": [
+        "time to live expires"
+      ],
+      "forbidden_sources": [],
+      "should_refuse": false
+    },
+    {
+      "id": "c03",
+      "question": "What is the exact number of retry attempts allowed for safe retries?",
+      "category": "missing_value",
+      "expected_document": null,
+      "expected_page": null,
+      "expected_sources": [],
+      "required_phrases": [],
+      "forbidden_sources": [],
+      "should_refuse": true
+    },
+    {
+      "id": "c04",
+      "question": "Which HTTP status code means too many requests?",
+      "category": "numeric_supported",
+      "expected_document": "web-foundations.pdf",
+      "expected_page": 6,
+      "expected_sources": [
+        {
+          "document_name": "web-foundations.pdf",
+          "page_number": 6
+        }
+      ],
+      "required_phrases": [
+        "HTTP 429"
+      ],
+      "forbidden_sources": [],
+      "should_refuse": false
+    }
+  ]
+}
