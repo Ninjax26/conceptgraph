@@ -35,7 +35,7 @@ _NUMBER_WORDS = {
     "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty", "thirty",
     "forty", "fifty", "sixty", "seventy", "eighty", "ninety", "hundred", "hundreds", "thousand", "thousands",
     "million", "millions", "billion", "billions", "dozen", "dozens", "half", "halves", "halved", "double",
-    "doubles", "doubled", "twice", "triple", "triples", "tripled", "percent",
+    "doubles", "doubled", "twice", "triple", "triples", "tripled",
 }
 _STOP = {
     "a", "an", "the", "of", "in", "on", "at", "to", "for", "per", "by", "with", "from", "into", "and", "or", "is", "are",
@@ -59,6 +59,13 @@ _GENERIC_VERBS = {
 }
 _TOKEN = re.compile(r"[a-z0-9][a-z0-9']*")
 _SENTENCE = re.compile(r"[^.!?;]+[.!?;]?")
+# Mask identifiers such as PMP-102 and ISO-9001 before looking for quantities.
+# Keep their alphabetic portions available for the separate topic check.
+_IDENTIFIER = re.compile(r"\b[A-Z]+(?:-[A-Z]+)*-\d+[A-Z0-9-]*\b", re.I)
+
+
+def _quantity_text(passage: str) -> str:
+    return _IDENTIFIER.sub(lambda match: re.sub(r"\d", " ", match[0]), passage)
 
 
 def _tokens(text: str) -> list[str]:
@@ -73,14 +80,14 @@ def _stem(token: str) -> str:
 
 
 def _is_quantity(token: str) -> bool:
-    return any(char.isdigit() for char in token) or token in _NUMBER_WORDS
+    return token.isdigit() or token in _NUMBER_WORDS
 
 
 def quantity_request(question: str) -> str | None:
     """Return "count" for "how many X", "value" for other explicit value requests."""
     if _HOW_MANY.search(question):
         return "count"
-    if _VALUE_REQUEST.search(question):
+    if _VALUE_REQUEST.search(re.sub(r"\bserial\s+number\b", "serial identifier", question, flags=re.I)):
         return "value"
     return None
 
@@ -132,12 +139,12 @@ def missing_requested_quantity(question: str, passages: Iterable[str]) -> str | 
     head = _count_head(question) if kind == "count" else None
     missing_best: list[str] | None = None
     for passage in passages:
-        tokens = _tokens(passage)
-        if not any(_is_quantity(token) or token == "%" for token in tokens) and "%" not in passage:
+        quantity_text = _quantity_text(passage)
+        if not any(_is_quantity(token) for token in _tokens(quantity_text)):
             continue
-        if head is not None and not _counts_head(passage, head):
+        if head is not None and not _counts_head(quantity_text, head):
             continue
-        stems = {_stem(token) for token in tokens}
+        stems = {_stem(token) for token in _tokens(passage)}
         missing = [term for term in terms if not _mentions(stems, term)]
         if not missing:
             return None

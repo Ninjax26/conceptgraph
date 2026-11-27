@@ -1,6 +1,6 @@
 ### graphdep-before — Graph-dependent prerequisite fixture v1
 
-Graph: Authored reference graph (reference_edges in the course fixture). Controls extraction quality; does not measure LLM extraction.  
+Graph: Authored reference graph (reference_edges in the course fixture). Controls extraction quality; does not measure LLM extraction.
 Commit `b44aa3f` · dataset sha256 `0e8ff20b0501`
 
 | Mode | Raw complete | Rerank complete | Final complete | Page recall (final) | Phrases | False refusals | Gate admitted unsupported | Homonym cited | p50 / p95 | Rerank calls | Graph lookups |
@@ -22,7 +22,7 @@ Cases not complete in at least one mode: `g07` (vector_only: rerank_top5); `g08`
 
 ### graphdep-after — Graph-dependent prerequisite fixture v1
 
-Graph: Authored reference graph (reference_edges in the course fixture). Controls extraction quality; does not measure LLM extraction.  
+Graph: Authored reference graph (reference_edges in the course fixture). Controls extraction quality; does not measure LLM extraction.
 Commit `741634b` · dataset sha256 `0e8ff20b0501`
 
 | Mode | Raw complete | Rerank complete | Final complete | Page recall (final) | Phrases | False refusals | Gate admitted unsupported | Homonym cited | p50 / p95 | Rerank calls | Graph lookups |
@@ -40,4 +40,3 @@ First failing stage per question:
 | two_hop | 0 | 12 | 1 | 1 | 4 | 4 | 0 |
 
 Cases not complete in at least one mode: `g07` (vector_only: rerank_top5); `g08` (vector_only: raw_top5); `g09` (vector_only: evidence_gate, one_hop: evidence_gate, two_hop: evidence_gate); `g10` (vector_only: evidence_gate); `g11` (vector_only: refused_supported, one_hop: refused_supported, two_hop: refused_supported); `g12` (vector_only: refused_supported, one_hop: refused_supported, two_hop: refused_supported); `g13` (vector_only: refused_supported, one_hop: refused_supported, two_hop: refused_supported); `g14` (vector_only: raw_top5, one_hop: candidate_pool); `g15` (vector_only: refused_supported, one_hop: refused_supported, two_hop: refused_supported); `g16` (vector_only: raw_top5, one_hop: raw_top5); `g17` (vector_only: raw_top5, one_hop: raw_top5); `g18` (vector_only: raw_top5, one_hop: raw_top5, two_hop: raw_top5)
-

@@ -63,6 +63,16 @@ class MissingQuantityTests(unittest.TestCase):
         # Numbers elsewhere in the passage don't count ATP molecules.
         self.assertIsNotNone(missing_requested_quantity("How many ATP molecules does the pump use per cycle?", [PUMP]))
 
+    def test_identifier_and_percent_marker_are_not_reported_quantities(self):
+        self.assertIsNotNone(missing_requested_quantity(
+            "What percentage of PMP-102 inspections passed?",
+            ["PMP-102 inspections passed; percent is tracked in the inspection log."],
+        ))
+        self.assertIsNotNone(missing_requested_quantity(
+            "How many days can pass between inspections of PMP-102?",
+            ["The PMP-102 days between inspections are set by the maintenance team."],
+        ))
+
     def test_verb_after_a_modal_is_not_required(self):
         # Development regression from the main benchmark (t01): "can pass" paraphrases "interval".
         passage = "Equipment identifier PMP-102. The required inspection interval is 45 days. Inspect the pump housing."

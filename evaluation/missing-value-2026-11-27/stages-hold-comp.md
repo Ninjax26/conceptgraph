@@ -1,6 +1,6 @@
 ### hold-comp-before — Computing corpus held-out numeric set v1
 
-Graph: Authored reference graph (first three lessons in each PDF form a prerequisite chain). Controls extraction quality; does not measure LLM extraction.  
+Graph: Authored reference graph (first three lessons in each PDF form a prerequisite chain). Controls extraction quality; does not measure LLM extraction.
 Commit `741634b` · dataset sha256 `d86ed6d92e88`
 
 | Mode | Raw complete | Rerank complete | Final complete | Page recall (final) | Phrases | False refusals | Gate admitted unsupported | Homonym cited | p50 / p95 | Rerank calls | Graph lookups |
@@ -22,7 +22,7 @@ Cases not complete in at least one mode: `c01` (vector_only: admitted_unsupporte
 
 ### hold-comp-after — Computing corpus held-out numeric set v1
 
-Graph: Authored reference graph (first three lessons in each PDF form a prerequisite chain). Controls extraction quality; does not measure LLM extraction.  
+Graph: Authored reference graph (first three lessons in each PDF form a prerequisite chain). Controls extraction quality; does not measure LLM extraction.
 Commit `741634b` · dataset sha256 `d86ed6d92e88`
 
 | Mode | Raw complete | Rerank complete | Final complete | Page recall (final) | Phrases | False refusals | Gate admitted unsupported | Homonym cited | p50 / p95 | Rerank calls | Graph lookups |

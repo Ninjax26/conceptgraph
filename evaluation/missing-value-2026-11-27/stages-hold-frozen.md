@@ -1,6 +1,6 @@
 ### hold-frozen-before — Frozen corpus held-out numeric set v1
 
-Graph: Authored reference graph (reference_edges in the course fixture). Controls extraction quality; does not measure LLM extraction.  
+Graph: Authored reference graph (reference_edges in the course fixture). Controls extraction quality; does not measure LLM extraction.
 Commit `741634b` · dataset sha256 `ee908d29cd4e`
 
 | Mode | Raw complete | Rerank complete | Final complete | Page recall (final) | Phrases | False refusals | Gate admitted unsupported | Homonym cited | p50 / p95 | Rerank calls | Graph lookups |
@@ -22,7 +22,7 @@ Cases not complete in at least one mode: `h07` (vector_only: admitted_unsupporte
 
 ### hold-frozen-after — Frozen corpus held-out numeric set v1
 
-Graph: Authored reference graph (reference_edges in the course fixture). Controls extraction quality; does not measure LLM extraction.  
+Graph: Authored reference graph (reference_edges in the course fixture). Controls extraction quality; does not measure LLM extraction.
 Commit `741634b` · dataset sha256 `ee908d29cd4e`
 
 | Mode | Raw complete | Rerank complete | Final complete | Page recall (final) | Phrases | False refusals | Gate admitted unsupported | Homonym cited | p50 / p95 | Rerank calls | Graph lookups |
@@ -40,4 +40,3 @@ First failing stage per question:
 | two_hop | 1 | 6 | 5 |
 
 Cases not complete in at least one mode: `h11` (vector_only: admitted_unsupported, one_hop: admitted_unsupported, two_hop: admitted_unsupported)
-

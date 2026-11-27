@@ -1,6 +1,6 @@
 ### frozen-before — Frozen mixed-subject set v1
 
-Graph: Authored reference graph (reference_edges in the course fixture). Controls extraction quality; does not measure LLM extraction.  
+Graph: Authored reference graph (reference_edges in the course fixture). Controls extraction quality; does not measure LLM extraction.
 Commit `b44aa3f` · dataset sha256 `166d69e5b4e2`
 
 | Mode | Raw complete | Rerank complete | Final complete | Page recall (final) | Phrases | False refusals | Gate admitted unsupported | Homonym cited | p50 / p95 | Rerank calls | Graph lookups |
@@ -22,7 +22,7 @@ Cases not complete in at least one mode: `f10` (vector_only: raw_top5); `f11` (v
 
 ### frozen-after — Frozen mixed-subject set v1
 
-Graph: Authored reference graph (reference_edges in the course fixture). Controls extraction quality; does not measure LLM extraction.  
+Graph: Authored reference graph (reference_edges in the course fixture). Controls extraction quality; does not measure LLM extraction.
 Commit `741634b` · dataset sha256 `166d69e5b4e2`
 
 | Mode | Raw complete | Rerank complete | Final complete | Page recall (final) | Phrases | False refusals | Gate admitted unsupported | Homonym cited | p50 / p95 | Rerank calls | Graph lookups |
@@ -40,4 +40,3 @@ First failing stage per question:
 | two_hop | 16 | 0 | 7 | 0 |
 
 Cases not complete in at least one mode: `f10` (vector_only: raw_top5); `f11` (vector_only: raw_top5, one_hop: raw_top5); `f12` (vector_only: raw_top5, one_hop: rerank_top5); `f13` (vector_only: raw_top5)
-

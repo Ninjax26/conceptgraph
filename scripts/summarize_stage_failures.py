@@ -92,7 +92,7 @@ def summarise(path: Path) -> dict:
 def markdown(summaries: list[dict]) -> str:
     lines = []
     for s in summaries:
-        lines += [f"### {s['fixture']} — {s['dataset']}", "", f"Graph: {s['graph_source']}  ", f"Commit `{s['git_head'][:7]}` · dataset sha256 `{s['dataset_sha256'][:12]}`", "",
+        lines += [f"### {s['fixture']} — {s['dataset']}", "", f"Graph: {s['graph_source']}", "", f"Commit `{s['git_head'][:7]}` · dataset sha256 `{s['dataset_sha256'][:12]}`", "",
                   "| Mode | Raw complete | Rerank complete | Final complete | Page recall (final) | Phrases | False refusals | Gate admitted unsupported | Homonym cited | p50 / p95 | Rerank calls | Graph lookups |",
                   "| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- | ---: | ---: | ---: |"]
         for mode, m in s["modes"].items():
@@ -113,7 +113,7 @@ def markdown(summaries: list[dict]) -> str:
         if failing:
             lines += ["", "Cases not complete in at least one mode: " + "; ".join(f"`{case}` ({', '.join(v)})" for case, v in sorted(failing.items())), ""]
         lines.append("")
-    return "\n".join(lines)
+    return "\n".join(lines).rstrip() + "\n"
 
 
 if __name__ == "__main__":
