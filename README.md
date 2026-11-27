@@ -4,7 +4,9 @@
 
 [Live app](https://conceptgraph-frontend.onrender.com/) · [No-login preview](https://conceptgraph-frontend.onrender.com/sample) · [API readiness](https://conceptgraph-api.onrender.com/api/v1/ready) · [CI](https://github.com/Ninjax26/conceptgraph/actions/workflows/ci.yml) · [Docs](docs/README.md)
 
-![ConceptGraph prepared sample: a cited answer, its evidence passages and the concept map with TLS selected](public/dashboard-preview.jpeg)
+[![Play the ConceptGraph demo](public/dashboard-preview.webp)](https://conceptgraph-frontend.onrender.com/workspace-demo.mp4)
+
+[Watch the 23-second demo](https://conceptgraph-frontend.onrender.com/workspace-demo.mp4)
 
 > **Scope:** a deployed portfolio demo, not multi-tenant SaaS. The [preview](https://conceptgraph-frontend.onrender.com/sample) works without login or AI quota. Live uploads need a reviewer code, and reviewers share one workspace. The free-tier API can take ~30 s to wake.
 
