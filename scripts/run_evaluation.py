@@ -346,6 +346,20 @@ def summarize(results: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def _phrase_and_homonym_checks(case: dict[str, Any], top_sources: list[dict[str, Any]]) -> dict[str, Any]:
+    phrases = [str(item) for item in case.get("required_phrases") or []]
+    text = " ".join(str(source.get("supporting_passage") or "") for source in top_sources).casefold()
+    found = [phrase for phrase in phrases if phrase.casefold() in text]
+    forbidden = {(str(item.get("document_name", "")).casefold(), item.get("page_number")) for item in case.get("forbidden_sources") or []}
+    cited = {(str(source.get("document_name", "")).casefold(), source.get("page_number")) for source in top_sources}
+    return {
+        "required_phrases_total": len(phrases),
+        "required_phrases_found": len(found),
+        "missing_required_phrases": [phrase for phrase in phrases if phrase not in found],
+        "forbidden_source_cited": bool(forbidden & cited) if forbidden else None,
+    }
+
+
 def score_retrieval_result(
     case: dict[str, Any],
     *,
@@ -436,6 +450,9 @@ def score_retrieval_result(
         "error": error,
         "stage_timings_ms": stage_timings or graph_metadata.get("timings", {}),
         "candidate_count": len(candidates or []),
+        # Mechanical label checks on the final cited passages (substring match),
+        # not semantic support. Absent labels leave these fields empty.
+        **_phrase_and_homonym_checks(case, top_sources),
         "candidate_pool_all_sources_hit": pool_complete,
         "candidate_pool_source_recall": len(expected_pairs & pool_pairs) / len(expected_pairs) if expected_pairs else None,
         "failure_stage": (

@@ -1,0 +1,129 @@
+"""Summarise fixture-ablation reports into a stage-by-stage failure table.
+
+Reads JSON written by scripts/run_fixture_ablation.py (no services needed) and
+reports, per retrieval mode and question category: complete required-source
+sets at raw retrieval, reranking and final evidence; the first stage at which a
+required page is lost; mechanical required-phrase coverage; homonym citations;
+gate admissions on questions that should be refused; and latency/rerank/graph
+lookup cost. Phrase and homonym checks are substring/label checks, not
+semantic claim support.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import statistics
+from collections import Counter, defaultdict
+from pathlib import Path
+
+STAGES = ("raw_retrieval", "reranked_retrieval", "accepted_evidence")
+
+
+def first_loss(result: dict) -> str:
+    if result.get("should_refuse"):
+        return "admitted_unsupported" if result.get("evidence_found") else "refused_ok"
+    if result.get("refused"):
+        return "refused_supported"
+    if result["accepted_evidence"]["all_sources_hit"]:
+        # Final evidence is complete, even if graph support recovered a page
+        # that raw retrieval or reranking had missed.
+        complete = result.get("required_phrases_found", 0) >= result.get("required_phrases_total", 0)
+        return "complete" if complete else "qualifier_clipped"
+    if not result.get("candidate_pool_all_sources_hit"):
+        return "candidate_pool"
+    for stage in STAGES:
+        if not result[stage]["all_sources_hit"]:
+            return {"raw_retrieval": "raw_top5", "reranked_retrieval": "rerank_top5", "accepted_evidence": "evidence_gate"}[stage]
+    if result.get("required_phrases_found", 0) < result.get("required_phrases_total", 0):
+        return "qualifier_clipped"
+    return "complete"
+
+
+def pct(values: list[float], q: float) -> float:
+    if not values:
+        return 0.0
+    values = sorted(values)
+    return values[min(len(values) - 1, int(round(q * (len(values) - 1))))]
+
+
+def summarise(path: Path) -> dict:
+    report = json.loads(path.read_text())
+    out: dict = {"fixture": path.stem, "dataset": report.get("dataset"), "graph_source": report["methodology"].get("graph_source"),
+                 "git_head": report["methodology"].get("git_head"), "dataset_sha256": report["methodology"].get("dataset_sha256"),
+                 "modes": {}}
+    for mode, run in report["runs"].items():
+        results = [r for r in run["results"] if r.get("repeat", 1) == 1]
+        supported = [r for r in results if not r["should_refuse"]]
+        unsupported = [r for r in results if r["should_refuse"]]
+        by_cat: dict[str, dict] = defaultdict(lambda: Counter())
+        for r in results:
+            c = by_cat[r["category"]]
+            c["n"] += 1
+            if not r["should_refuse"]:
+                for stage in STAGES:
+                    c[stage] += int(r[stage]["all_sources_hit"])
+                c["phrases_found"] += r.get("required_phrases_found", 0)
+                c["phrases_total"] += r.get("required_phrases_total", 0)
+            else:
+                c["refused"] += int(r["refused"])
+            c["homonym_cited"] += int(bool(r.get("forbidden_source_cited")))
+        latencies = [r["latency_seconds"] for r in results]
+        out["modes"][mode] = {
+            "supported": len(supported),
+            "unsupported": len(unsupported),
+            "complete": {stage: sum(r[stage]["all_sources_hit"] for r in supported) for stage in STAGES},
+            "page_recall": {stage: round(statistics.mean(r[stage]["source_recall"] or 0 for r in supported), 3) if supported else None for stage in STAGES},
+            "phrases": [sum(r.get("required_phrases_found", 0) for r in supported), sum(r.get("required_phrases_total", 0) for r in supported)],
+            "false_refusals": sum(r["refused"] for r in supported),
+            "admitted_unsupported": [r["id"] for r in unsupported if r["evidence_found"]],
+            "homonym_cited": [r["id"] for r in results if r.get("forbidden_source_cited")],
+            "first_loss": Counter(first_loss(r) for r in results),
+            "cases": {r["id"]: first_loss(r) for r in results},
+            "by_category": {k: dict(v) for k, v in by_cat.items()},
+            "latency_p50_s": round(pct(latencies, 0.5), 3),
+            "latency_p95_s": round(pct(latencies, 0.95), 3),
+            "mean_candidates": round(statistics.mean(r["candidate_count"] for r in results), 1),
+            "rerank_calls": sum(r.get("rerank_calls", 0) for r in results),
+            "prerequisite_lookups": sum(1 for r in results if r.get("prerequisite_passages")),
+        }
+    return out
+
+
+def markdown(summaries: list[dict]) -> str:
+    lines = []
+    for s in summaries:
+        lines += [f"### {s['fixture']} — {s['dataset']}", "", f"Graph: {s['graph_source']}  ", f"Commit `{s['git_head'][:7]}` · dataset sha256 `{s['dataset_sha256'][:12]}`", "",
+                  "| Mode | Raw complete | Rerank complete | Final complete | Page recall (final) | Phrases | False refusals | Gate admitted unsupported | Homonym cited | p50 / p95 | Rerank calls | Graph lookups |",
+                  "| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- | ---: | ---: | ---: |"]
+        for mode, m in s["modes"].items():
+            n = m["supported"]
+            lines.append(f"| {mode} | {m['complete']['raw_retrieval']}/{n} | {m['complete']['reranked_retrieval']}/{n} | {m['complete']['accepted_evidence']}/{n} | "
+                         f"{m['page_recall']['accepted_evidence']} | {m['phrases'][0]}/{m['phrases'][1]} | {m['false_refusals']} | "
+                         f"{', '.join(m['admitted_unsupported']) or '—'} | {', '.join(m['homonym_cited']) or '—'} | {m['latency_p50_s']}s / {m['latency_p95_s']}s | {m['rerank_calls']} | {m['prerequisite_lookups']} |")
+        lines += ["", "First failing stage per question:", "", "| Mode | " + " | ".join(sorted({k for m in s["modes"].values() for k in m["first_loss"]})) + " |",
+                  "| --- |" + " ---: |" * len({k for m in s["modes"].values() for k in m["first_loss"]})]
+        keys = sorted({k for m in s["modes"].values() for k in m["first_loss"]})
+        for mode, m in s["modes"].items():
+            lines.append(f"| {mode} | " + " | ".join(str(m["first_loss"].get(k, 0)) for k in keys) + " |")
+        failing = defaultdict(list)
+        for mode, m in s["modes"].items():
+            for case, stage in m["cases"].items():
+                if stage not in ("complete", "refused_ok"):
+                    failing[case].append(f"{mode}: {stage}")
+        if failing:
+            lines += ["", "Cases not complete in at least one mode: " + "; ".join(f"`{case}` ({', '.join(v)})" for case, v in sorted(failing.items())), ""]
+        lines.append("")
+    return "\n".join(lines)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("reports", nargs="+", type=Path)
+    parser.add_argument("--output", type=Path)
+    args = parser.parse_args()
+    summaries = [summarise(path) for path in args.reports]
+    text = markdown(summaries)
+    if args.output:
+        args.output.with_suffix(".json").write_text(json.dumps(summaries, indent=2, default=dict) + "\n")
+        args.output.with_suffix(".md").write_text(text)
+    print(text)

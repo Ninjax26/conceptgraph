@@ -82,6 +82,13 @@ async def run(args):
     ingestion = IngestionService(graph_driver=neo4j_driver, vector_client=vectors)
     retrieval = RetrievalService(graph_driver=neo4j_driver, vector_client=vectors)
     reranker = RerankService()
+    # Count reranker invocations (question pass plus any graph-concept passes).
+    reranker_calls = {"count": 0}
+    _rerank = reranker.rerank
+    async def counted_rerank(*args, **kwargs):
+        reranker_calls["count"] += 1
+        return await _rerank(*args, **kwargs)
+    reranker.rerank = counted_rerank
     uploads = []
     hashes = {}
     graph_records = {}
@@ -173,6 +180,7 @@ async def run(args):
                     started = time.perf_counter()
                     candidates, ranked, sources, confidence, metadata = [], [], [], {}, {}
                     error = None
+                    rerank_calls_before = reranker_calls["count"]
                     try:
                         found = await retrieval.retrieve(case["question"], context, retrieval_mode=mode)
                         metadata = found["graph_metadata"]
@@ -191,7 +199,9 @@ async def run(args):
                     scored = score_retrieval_result(case, sources=sources, confidence=confidence,
                         graph_metadata=metadata, latency_seconds=time.perf_counter()-started,
                         error=error, ranked_chunks=ranked, candidates=candidates)
-                    scored.update({"repeat": repeat+1, "id": case["id"], "requested_mode": mode})
+                    scored.update({"repeat": repeat+1, "id": case["id"], "requested_mode": mode,
+                                   "rerank_calls": reranker_calls["count"] - rerank_calls_before,
+                                   "prerequisite_passages": int((metadata.get("graph_expansion") or {}).get("prerequisite_passages") or 0)})
                     results[mode].append(scored)
                     print(f"repeat {repeat+1} {case['id']} {mode}: {scored['latency_seconds']}s {error or 'ok'}", flush=True)
         runs = {mode: {"summary": summarize_retrieval(items), "results": items,
