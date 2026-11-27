@@ -12,6 +12,7 @@ from app.services.rag_service import RetrievalMode, RetrievalService
 from app.services.rerank_service import RerankService
 from app.services.synthesis_service import SynthesisService
 from app.services.citation_service import prepare_evidence
+from app.services.graph_evidence import score_graph_prerequisites
 from app.services.course_service import CourseNotFoundError, CourseNotReadyError, CourseService
 from app.core.database import get_postgres_session
 
@@ -117,10 +118,23 @@ async def query_conceptgraph(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Result ranking is temporarily unavailable. Please try again.",
         ) from exc
-    timings["rerank_ms"] = round((time.perf_counter() - rerank_started) * 1000, 2)
+    # Graph-linked prerequisite passages get their own concept-level check and can
+    # only be added as supporting context after primary evidence passes.
+    primary_rerank_ms = (time.perf_counter() - rerank_started) * 1000
     evidence_started = time.perf_counter()
     sources, confidence = prepare_evidence(request.question, ranked_chunks)
-    timings["evidence_ms"] = round((time.perf_counter() - evidence_started) * 1000, 2)
+    graph_rerank_ms = 0.0
+    prerequisite_chunks = retrieval_result.get("graph_prerequisite_chunks") or []
+    if prerequisite_chunks and 0 < len(sources) < 5:
+        graph_rerank_started = time.perf_counter()
+        supporting = await score_graph_prerequisites(
+            rerank_service, request.question, prerequisite_chunks,
+        )
+        graph_rerank_ms = (time.perf_counter() - graph_rerank_started) * 1000
+        if supporting:
+            sources, confidence = prepare_evidence(request.question, [*ranked_chunks, *supporting])
+    timings["rerank_ms"] = round(primary_rerank_ms + graph_rerank_ms, 2)
+    timings["evidence_ms"] = round((time.perf_counter() - evidence_started) * 1000 - graph_rerank_ms, 2)
     timings["generation_ms"] = 0.0
     if not sources:
         timings["query_processing_ms"] = round((time.perf_counter() - query_started) * 1000, 2)

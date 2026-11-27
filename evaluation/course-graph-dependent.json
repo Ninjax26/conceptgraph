@@ -1,0 +1,43 @@
+{
+  "name": "ConceptGraph graph-dependent fixture v1",
+  "title": "Graph-Dependent Fixture",
+  "provenance": "Original synthetic fixture written to test whether prerequisite links add evidence that text similarity misses. Prerequisite order is stated only on each PDF's Learning Path page; concept pages are self-contained and do not name their prerequisites. This mirrors a syllabus plus standalone lessons. It is intentionally favourable to graph expansion and is not a general retrieval benchmark.",
+  "documents": [
+    {
+      "filename": "ml-foundations.pdf",
+      "reference_edges": [["Derivatives", "Gradient Descent"], ["Gradient Descent", "Backpropagation"]],
+      "pages": [
+        {"title": "Learning Path", "text": "This module follows a fixed order. Start with Derivatives, then Gradient Descent, then Backpropagation. Derivatives is a prerequisite for Gradient Descent, and Gradient Descent is a prerequisite for Backpropagation. Overfitting and Regularization can be read at any time."},
+        {"title": "Derivatives", "text": "A derivative measures how quickly a function's output changes as its input changes. Geometrically it is the slope of the tangent line at a point. A positive value means the output increases as the input grows; a negative value means it decreases. The chain rule computes the rate of change of a composed function by multiplying the rates of its inner and outer parts."},
+        {"title": "Gradient Descent", "text": "Gradient descent is an iterative optimisation method. At each step it moves the parameters a small distance opposite to the direction in which the loss increases fastest. The learning rate sets the step size: too large and the updates overshoot and diverge, too small and training is slow. Training usually stops when the loss improves by less than a chosen tolerance."},
+        {"title": "Backpropagation", "text": "Backpropagation is the procedure a layered neural network uses to work out how much each weight contributed to the error on a training example. It passes an error signal backward from the output layer to the input layer and reuses values cached during the forward pass, so the cost is similar to one forward pass. It only computes the adjustments; a separate optimiser applies them to the weights."},
+        {"title": "Overfitting", "text": "Overfitting happens when a model memorises noise in its training data and performs worse on new data. A widening gap between training accuracy and validation accuracy is a common warning sign. Collecting more representative data, simplifying the model, or stopping training early can all reduce it."},
+        {"title": "Regularization", "text": "Regularization adds a penalty that discourages overly complex models. An L2 penalty shrinks weights toward zero, while an L1 penalty can drive some weights exactly to zero and act as feature selection. Dropout randomly disables units during training so that no single unit is relied upon too heavily."}
+      ]
+    },
+    {
+      "filename": "database-design.pdf",
+      "reference_edges": [["Primary and Foreign Keys", "Normalization"], ["Normalization", "Schema Design"]],
+      "pages": [
+        {"title": "Learning Path", "text": "Study this module in order. Begin with Primary and Foreign Keys, continue with Normalization, and finish with Schema Design. Primary and Foreign Keys is a prerequisite for Normalization, and Normalization is a prerequisite for Schema Design. Indexes and Backups are optional side lessons."},
+        {"title": "Primary and Foreign Keys", "text": "A primary key uniquely identifies each row in a table and may never be null. A foreign key is a column whose values must match a primary key in another table. The database rejects an insert or update that would leave a foreign key pointing at a row that does not exist; this guarantee is called referential integrity."},
+        {"title": "Normalization", "text": "Normalization organises columns so that each fact is stored in exactly one place. Removing repeated data prevents update anomalies, where changing one copy of a fact leaves other copies stale. First normal form requires atomic values, second normal form removes partial dependencies, and third normal form removes transitive dependencies."},
+        {"title": "Schema Design", "text": "Schema design plans the tables an application needs. List the entities, their attributes, and how they relate, then decide which constraints the database must enforce. Consider the most frequent read patterns: a deliberately duplicated column can be justified for performance if the team documents how it stays consistent."},
+        {"title": "Indexes", "text": "An index is an auxiliary structure that lets the database find rows without scanning the whole table. B-tree indexes support range queries and ordering. Every index speeds up some reads but slows down writes and uses storage, so index the columns that queries actually filter or sort on."},
+        {"title": "Backups", "text": "A backup is only useful if it can be restored. Schedule full and incremental backups, store a copy in a different location, and rehearse restoring it. Point-in-time recovery replays the write-ahead log to return the database to a chosen moment before an accidental deletion."}
+      ]
+    },
+    {
+      "filename": "networking-basics.pdf",
+      "reference_edges": [["IP Addressing", "Routing"], ["Routing", "Content Delivery Networks"]],
+      "pages": [
+        {"title": "Learning Path", "text": "Follow this sequence: IP Addressing, then Routing, then Content Delivery Networks. IP Addressing is a prerequisite for Routing, and Routing is a prerequisite for Content Delivery Networks. Firewalls and Latency Measurement are independent lessons."},
+        {"title": "IP Addressing", "text": "Every host on a network is identified by a numeric address. IPv4 addresses are 32 bits long and are usually written as four decimal numbers; IPv6 addresses are 128 bits long and written in hexadecimal groups. A subnet mask or prefix length divides an address into a network portion and a host portion."},
+        {"title": "Routing", "text": "Routers forward packets one hop at a time toward their destination. Each router consults a table and chooses the entry with the longest matching prefix. Dynamic protocols such as BGP and OSPF exchange reachability information so that tables adapt when links fail or new networks appear."},
+        {"title": "Content Delivery Networks", "text": "A content delivery network keeps cached copies of static assets such as images and scripts on edge servers placed close to users. Serving from a nearby edge lowers latency and reduces load on the origin server. Anycast lets many edge locations share one address so a user reaches a nearby one. Invalidating stale cached copies quickly is a key operational challenge."},
+        {"title": "Firewalls", "text": "A firewall filters traffic according to rules about source, destination, port, and protocol. A stateful firewall tracks connections and automatically allows reply traffic for sessions that were permitted. Default-deny rules with explicit exceptions are easier to audit than long lists of blocked addresses."},
+        {"title": "Latency Measurement", "text": "Latency is the time a message takes to travel between two points. Ping reports round-trip time, and traceroute lists the intermediate hops along a path. Report percentiles such as p95 rather than only an average, because a few slow requests can dominate user experience."}
+      ]
+    }
+  ]
+}

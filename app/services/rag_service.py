@@ -17,6 +17,7 @@ from qdrant_client.models import Document, FieldCondition, Filter, MatchAny, Mat
 
 from app.core.config import settings
 from app.core.database import neo4j_driver, qdrant_client
+from app.services.graph_evidence import prerequisite_sources, wants_prerequisites
 from app.services.course_service import ReadyCourseContext
 from app.services.gemini_service import gemini_service
 from app.services.retrieval_candidates import fuse_candidates, identifier_terms
@@ -197,6 +198,21 @@ class RetrievalService:
             metadata=retrieval_metadata,
             **vector_scope,
         )
+        prerequisite_chunks: list[dict[str, Any]] = []
+        prerequisites = (prerequisite_sources(graph_result.concepts, question)
+                         if wants_prerequisites(question) else [])
+        if prerequisites:
+            # Graph-linked passages are fetched by identity, not similarity, so
+            # a prerequisite lesson that never names the asked-about concept can
+            # still be checked by the evidence stage. The lookup is optional.
+            try:
+                prerequisite_chunks = await asyncio.to_thread(
+                    self.fetch_prerequisite_chunks, prerequisites, context.document_ids,
+                    vector_scope.get("document_tasks"),
+                )
+            except Exception:
+                logger.warning("Optional prerequisite passage lookup failed; continuing without it")
+        graph_result.metadata.setdefault("graph_expansion", {})["prerequisite_passages"] = len(prerequisite_chunks)
         graph_result.metadata.update({
             "candidates": retrieval_metadata,
             "timings": {"graph_ms": graph_ms, "vector_ms": round((time.perf_counter() - vector_started) * 1000, 2),
@@ -206,8 +222,40 @@ class RetrievalService:
             "graph_context": graph_result.concepts,
             "graph_cypher": graph_result.cypher,
             "chunks": chunks,
+            "graph_prerequisite_chunks": prerequisite_chunks,
             "graph_metadata": graph_result.metadata,
         }
+
+    def fetch_prerequisite_chunks(
+        self,
+        prerequisites: list[dict[str, Any]],
+        document_ids: list[str],
+        document_tasks: Mapping[str, str] | None = None,
+    ) -> list[dict[str, Any]]:
+        """Load the source passages of graph prerequisites within course scope."""
+        wanted = {chunk_id: item for item in prerequisites for chunk_id in item["chunk_ids"]}
+        if not wanted or not document_ids:
+            return []
+        scope = self._vector_scope_filter(document_ids, document_tasks)
+        points, _ = self.vector_client.scroll(
+            collection_name=self.collection_name,
+            scroll_filter=Filter(must=[
+                *scope.must,
+                FieldCondition(key="chunk_id", match=MatchAny(any=list(wanted))),
+            ]),
+            limit=len(wanted),
+            with_payload=True,
+            with_vectors=False,
+        )
+        chunks = []
+        for point in points:
+            chunk = self._point_to_chunk(point)
+            source = wanted.get(str(chunk["metadata"].get("chunk_id", "")))
+            if source is None:
+                continue
+            chunk["graph_prerequisite"] = {"name": source["name"], "hop": source["hop"]}
+            chunks.append(chunk)
+        return chunks
 
     async def execute_graph_retrieval(
         self,

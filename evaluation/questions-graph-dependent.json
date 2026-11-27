@@ -1,0 +1,307 @@
+{
+  "name": "Graph-dependent prerequisite fixture v1",
+  "course_id": "EVAL_GRAPH_DEPENDENT_V1",
+  "annotation_note": "Labels checked against evaluation/course-graph-dependent.json. Prerequisite questions require the prerequisite lesson's page, which never names the concept asked about; the Learning Path page alone does not satisfy a label. Synthetic and authored by the developer; intentionally favourable to graph expansion. Use it to test whether graph expansion works when text similarity cannot find the evidence, not as a general benchmark.",
+  "questions": [
+    {
+      "id": "g01",
+      "question": "What does the learning rate control in gradient descent?",
+      "category": "direct",
+      "expected_document": "ml-foundations.pdf",
+      "expected_page": 3,
+      "expected_sources": [
+        {
+          "document_name": "ml-foundations.pdf",
+          "page_number": 3
+        }
+      ],
+      "should_refuse": false
+    },
+    {
+      "id": "g02",
+      "question": "What guarantee does a foreign key provide?",
+      "category": "direct",
+      "expected_document": "database-design.pdf",
+      "expected_page": 2,
+      "expected_sources": [
+        {
+          "document_name": "database-design.pdf",
+          "page_number": 2
+        }
+      ],
+      "should_refuse": false
+    },
+    {
+      "id": "g03",
+      "question": "How does a router choose which table entry to use?",
+      "category": "direct",
+      "expected_document": "networking-basics.pdf",
+      "expected_page": 3,
+      "expected_sources": [
+        {
+          "document_name": "networking-basics.pdf",
+          "page_number": 3
+        }
+      ],
+      "should_refuse": false
+    },
+    {
+      "id": "g04",
+      "question": "Why does a content delivery network reduce latency?",
+      "category": "direct",
+      "expected_document": "networking-basics.pdf",
+      "expected_page": 4,
+      "expected_sources": [
+        {
+          "document_name": "networking-basics.pdf",
+          "page_number": 4
+        }
+      ],
+      "should_refuse": false
+    },
+    {
+      "id": "g05",
+      "question": "What problem does normalization prevent?",
+      "category": "direct",
+      "expected_document": "database-design.pdf",
+      "expected_page": 3,
+      "expected_sources": [
+        {
+          "document_name": "database-design.pdf",
+          "page_number": 3
+        }
+      ],
+      "should_refuse": false
+    },
+    {
+      "id": "g06",
+      "question": "Does backpropagation update the weights itself?",
+      "category": "direct",
+      "expected_document": "ml-foundations.pdf",
+      "expected_page": 4,
+      "expected_sources": [
+        {
+          "document_name": "ml-foundations.pdf",
+          "page_number": 4
+        }
+      ],
+      "should_refuse": false
+    },
+    {
+      "id": "g07",
+      "question": "What should I study right before backpropagation, and what is that lesson's main idea?",
+      "category": "prerequisite_one_hop",
+      "expected_document": "ml-foundations.pdf",
+      "expected_page": 3,
+      "expected_sources": [
+        {
+          "document_name": "ml-foundations.pdf",
+          "page_number": 3
+        }
+      ],
+      "should_refuse": false
+    },
+    {
+      "id": "g08",
+      "question": "Which lesson comes directly before schema design, and what does it teach?",
+      "category": "prerequisite_one_hop",
+      "expected_document": "database-design.pdf",
+      "expected_page": 3,
+      "expected_sources": [
+        {
+          "document_name": "database-design.pdf",
+          "page_number": 3
+        }
+      ],
+      "should_refuse": false
+    },
+    {
+      "id": "g09",
+      "question": "What do I need to understand immediately before content delivery networks, and what does that topic explain?",
+      "category": "prerequisite_one_hop",
+      "expected_document": "networking-basics.pdf",
+      "expected_page": 3,
+      "expected_sources": [
+        {
+          "document_name": "networking-basics.pdf",
+          "page_number": 3
+        }
+      ],
+      "should_refuse": false
+    },
+    {
+      "id": "g10",
+      "question": "Before starting gradient descent, which earlier concept should I know and what does it measure?",
+      "category": "prerequisite_one_hop",
+      "expected_document": "ml-foundations.pdf",
+      "expected_page": 2,
+      "expected_sources": [
+        {
+          "document_name": "ml-foundations.pdf",
+          "page_number": 2
+        }
+      ],
+      "should_refuse": false
+    },
+    {
+      "id": "g11",
+      "question": "What must I learn before normalization, and what does it say about the rows a table can reference?",
+      "category": "prerequisite_one_hop",
+      "expected_document": "database-design.pdf",
+      "expected_page": 2,
+      "expected_sources": [
+        {
+          "document_name": "database-design.pdf",
+          "page_number": 2
+        }
+      ],
+      "should_refuse": false
+    },
+    {
+      "id": "g12",
+      "question": "Before the routing lesson, what earlier topic is required and how does it describe a host's identity?",
+      "category": "prerequisite_one_hop",
+      "expected_document": "networking-basics.pdf",
+      "expected_page": 2,
+      "expected_sources": [
+        {
+          "document_name": "networking-basics.pdf",
+          "page_number": 2
+        }
+      ],
+      "should_refuse": false
+    },
+    {
+      "id": "g13",
+      "question": "What is the foundational topic two steps before backpropagation, and what does it measure?",
+      "category": "prerequisite_two_hop",
+      "expected_document": "ml-foundations.pdf",
+      "expected_page": 2,
+      "expected_sources": [
+        {
+          "document_name": "ml-foundations.pdf",
+          "page_number": 2
+        }
+      ],
+      "should_refuse": false
+    },
+    {
+      "id": "g14",
+      "question": "What foundational lesson comes two steps before schema design, and what does it define?",
+      "category": "prerequisite_two_hop",
+      "expected_document": "database-design.pdf",
+      "expected_page": 2,
+      "expected_sources": [
+        {
+          "document_name": "database-design.pdf",
+          "page_number": 2
+        }
+      ],
+      "should_refuse": false
+    },
+    {
+      "id": "g15",
+      "question": "Which foundational networking topic sits two steps before content delivery networks, and what does it cover?",
+      "category": "prerequisite_two_hop",
+      "expected_document": "networking-basics.pdf",
+      "expected_page": 2,
+      "expected_sources": [
+        {
+          "document_name": "networking-basics.pdf",
+          "page_number": 2
+        }
+      ],
+      "should_refuse": false
+    },
+    {
+      "id": "g16",
+      "question": "Summarise every prerequisite I need before backpropagation.",
+      "category": "prerequisite_chain",
+      "expected_document": "ml-foundations.pdf",
+      "expected_page": 2,
+      "expected_sources": [
+        {
+          "document_name": "ml-foundations.pdf",
+          "page_number": 2
+        },
+        {
+          "document_name": "ml-foundations.pdf",
+          "page_number": 3
+        }
+      ],
+      "should_refuse": false
+    },
+    {
+      "id": "g17",
+      "question": "Summarise every prerequisite I need before schema design.",
+      "category": "prerequisite_chain",
+      "expected_document": "database-design.pdf",
+      "expected_page": 2,
+      "expected_sources": [
+        {
+          "document_name": "database-design.pdf",
+          "page_number": 2
+        },
+        {
+          "document_name": "database-design.pdf",
+          "page_number": 3
+        }
+      ],
+      "should_refuse": false
+    },
+    {
+      "id": "g18",
+      "question": "Summarise every prerequisite I need before content delivery networks.",
+      "category": "prerequisite_chain",
+      "expected_document": "networking-basics.pdf",
+      "expected_page": 2,
+      "expected_sources": [
+        {
+          "document_name": "networking-basics.pdf",
+          "page_number": 2
+        },
+        {
+          "document_name": "networking-basics.pdf",
+          "page_number": 3
+        }
+      ],
+      "should_refuse": false
+    },
+    {
+      "id": "g19",
+      "question": "What batch size does this course recommend for training transformers?",
+      "category": "unsupported",
+      "expected_document": null,
+      "expected_page": null,
+      "expected_sources": [],
+      "should_refuse": true
+    },
+    {
+      "id": "g20",
+      "question": "Which database vendor does the course say is fastest?",
+      "category": "unsupported",
+      "expected_document": null,
+      "expected_page": null,
+      "expected_sources": [],
+      "should_refuse": true
+    },
+    {
+      "id": "g21",
+      "question": "How many edge locations does the course's content delivery network operate?",
+      "category": "unsupported",
+      "expected_document": null,
+      "expected_page": null,
+      "expected_sources": [],
+      "should_refuse": true
+    },
+    {
+      "id": "g22",
+      "question": "What salary does a network engineer earn according to this course?",
+      "category": "unsupported",
+      "expected_document": null,
+      "expected_page": null,
+      "expected_sources": [],
+      "should_refuse": true
+    }
+  ]
+}

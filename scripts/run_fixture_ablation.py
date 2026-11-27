@@ -27,6 +27,21 @@ from scripts.run_evaluation import (
 )
 
 
+def _reference_relationships(document, relationship_type):
+    """Prerequisite edges for an authored reference graph.
+
+    Fixtures may list ``reference_edges`` as [prerequisite_title, dependent_title]
+    pairs. Without them, keep the original convention: pages 1 -> 2 -> 3.
+    """
+    edges = document.get("reference_edges")
+    if edges is None:
+        return [relationship_type(source_node_id=f"p{i}", target_node_id=f"p{i+1}",
+            relation_type="PREREQUISITE_OF") for i in (1, 2)]
+    ids = {page["title"]: f"p{i+1}" for i, page in enumerate(document["pages"])}
+    return [relationship_type(source_node_id=ids[source], target_node_id=ids[target],
+        relation_type="PREREQUISITE_OF") for source, target in edges]
+
+
 def graph_comparison_status(graph_records):
     """Do not count an experiment without any traversable graph as a comparison."""
     return "complete" if any(
@@ -46,6 +61,7 @@ async def run(args):
     from app.services.rag_service import RetrievalService
     from app.services.rerank_service import RerankService
     from app.services.citation_service import prepare_evidence
+    from app.services.graph_evidence import score_graph_prerequisites
     from app.schemas.extraction import GraphExtractionResponse, ConceptNode, ConceptRelationship
 
     torch.set_num_threads(2)
@@ -53,8 +69,14 @@ async def run(args):
     settings.rerank_provider = "local"
     settings.embedding_model_name = "sentence-transformers/all-MiniLM-L6-v2"
     settings.rerank_model_name = "cross-encoder/ms-marco-MiniLM-L-6-v2"
-    dataset = load_dataset(ROOT / "evaluation/questions-multidoc.json")
-    course = json.loads((ROOT / "evaluation/course.json").read_text())
+    dataset = load_dataset(args.dataset)
+    course = json.loads(args.course.read_text())
+    pdf_dir = args.pdf_dir
+    missing = [d["filename"] for d in course["documents"] if not (pdf_dir / d["filename"]).exists()]
+    if missing:
+        # Fixture PDFs outside public/sample are gitignored; build them from the JSON.
+        from scripts.build_sample_course import build_course
+        build_course(args.course, pdf_dir, manifest=args.course.name)
     course_id = f"ablation-{uuid4()}"
     vectors = QdrantClient(":memory:")
     ingestion = IngestionService(graph_driver=neo4j_driver, vector_client=vectors)
@@ -104,7 +126,7 @@ async def run(args):
         reranker.model.predict([("Warmup", "Warmup passage")])
         for document in course["documents"]:
             filename = document["filename"]
-            content = (ROOT / "public/sample" / filename).read_bytes()
+            content = (pdf_dir / filename).read_bytes()
             hashes[filename] = hashlib.sha256(content).hexdigest()
             upload = f"{course_id}-{len(uploads)}"
             uploads.append(upload)
@@ -120,8 +142,7 @@ async def run(args):
                         description=page["text"], document_name=filename, page_number=i+1,
                         section_heading=page["title"], upload_id=upload,
                         source_chunk_id=chunks[i].id) for i, page in enumerate(document["pages"])],
-                    relationships=[ConceptRelationship(source_node_id=f"p{i}", target_node_id=f"p{i+1}",
-                        relation_type="PREREQUISITE_OF") for i in (1, 2)],
+                    relationships=_reference_relationships(document, ConceptRelationship),
                 )
             elif args.reuse_graphs:
                 record = saved[filename]
@@ -160,6 +181,11 @@ async def run(args):
                             raise RuntimeError("Fixture has no indexed candidates")
                         ranked = await reranker.rerank(case["question"], candidates)
                         sources, confidence = prepare_evidence(case["question"], ranked)
+                        if not args.no_graph_evidence and 0 < len(sources) < 5:
+                            supporting = await score_graph_prerequisites(
+                                reranker, case["question"], found.get("graph_prerequisite_chunks") or [])
+                            if supporting:
+                                sources, confidence = prepare_evidence(case["question"], [*ranked, *supporting])
                     except Exception as exc:
                         error = type(exc).__name__
                     scored = score_retrieval_result(case, sources=sources, confidence=confidence,
@@ -180,8 +206,9 @@ async def run(args):
             "dataset": dataset["name"], "generated_at": datetime.now(timezone.utc).isoformat(),
             "methodology": {
                 "scope": "Authored synthetic fixture; actual PDF parser, MiniLM, local Qdrant, remote Neo4j, cross-encoder and evidence gate",
-                "graph_source": ("Authored reference graph: first three lessons in each PDF form an explicitly documented prerequisite chain. Controls extraction quality; does not measure LLM extraction." if args.reference_graph else "Configured LLM extraction through IngestionService; inspect fixture-graphs.json"),
-                "graph_snapshot_reused": args.reuse_graphs, "repeats": args.repeats,
+                "graph_source": ("Authored reference graph (" + ("reference_edges in the course fixture" if any("reference_edges" in d for d in course["documents"]) else "first three lessons in each PDF form a prerequisite chain") + "). Controls extraction quality; does not measure LLM extraction." if args.reference_graph else "Configured LLM extraction through IngestionService; inspect fixture-graphs.json"),
+                "graph_snapshot_reused": args.reuse_graphs,
+                "graph_prerequisite_evidence": not args.no_graph_evidence, "repeats": args.repeats,
                 "latency": "Warm models, rotated mode order; includes Neo4j network round trips; excludes PDF indexing, extraction and synthesis",
                 "embedding": settings.embedding_model_name, "reranker": settings.rerank_model_name,
                 "evidence_min_score": settings.evidence_min_score, "candidate_count": settings.retrieval_candidate_limit, "scored_top_k": 5,
@@ -191,7 +218,8 @@ async def run(args):
                 "git_head": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
                 "working_tree_changes": True,
                 "corpus_sha256": hashes,
-                "dataset_sha256": hashlib.sha256((ROOT / "evaluation/questions-multidoc.json").read_bytes()).hexdigest(),
+                "dataset_sha256": hashlib.sha256(args.dataset.read_bytes()).hexdigest(),
+                "course_fixture": str(args.course.relative_to(ROOT)) if args.course.is_relative_to(ROOT) else str(args.course),
                 "limitations": ["Small synthetic corpus", "Labels checked against authored text, not independent human annotation", "No generated-answer quality or citation correctness score", "No PostgreSQL/HTTP latency measured", "No automatic claim that graph retrieval is better"],
             }, "runs": runs, "comparison_to_vector_only": build_ablation_comparison(runs),
         }
@@ -215,6 +243,14 @@ if __name__ == "__main__":
     graph_source.add_argument("--reuse-graphs", action="store_true")
     graph_source.add_argument("--reference-graph", action="store_true", help="Use explicitly authored reference graphs to isolate retrieval quality from extraction quality.")
     parser.add_argument("--repeats", type=int, choices=range(1, 6), default=3)
+    parser.add_argument("--course", type=Path, default=ROOT / "evaluation/course.json",
+        help="Authored course fixture JSON (default: the Computing Foundations fixture).")
+    parser.add_argument("--dataset", type=Path, default=ROOT / "evaluation/questions-multidoc.json",
+        help="Labelled question set matching --course.")
+    parser.add_argument("--no-graph-evidence", action="store_true",
+        help="Disable graph-linked prerequisite evidence to reproduce the previous pipeline.")
+    parser.add_argument("--pdf-dir", type=Path, default=ROOT / "public/sample",
+        help="Directory holding the fixture PDFs; missing PDFs are built from --course.")
     parser.add_argument("--output", type=Path, default=ROOT / "evaluation/ablation-multidoc.json")
     arguments = parser.parse_args()
     raise SystemExit(asyncio.run(run(arguments)))

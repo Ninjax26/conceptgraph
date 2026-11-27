@@ -1,6 +1,6 @@
 # ConceptGraph Engineering Handbook
 
-This document describes the portfolio edition's runtime invariants. Setup, deployment inputs, capacity evidence, and operator commands live in `README.md`.
+This document describes the portfolio edition's runtime invariants. Setup, deployment inputs, capacity evidence, and operator commands live in [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
 ## System boundaries
 

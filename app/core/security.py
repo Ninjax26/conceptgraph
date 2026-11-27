@@ -7,6 +7,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from starlette.types import ASGIApp
 
+from app.core.client_ip import client_ip
 from app.core.config import settings
 from app.services.security_service import demo_access_service, rate_limit_service
 
@@ -57,8 +58,10 @@ class DemoProtectionMiddleware(BaseHTTPMiddleware):
             else settings.rate_limit_requests_per_minute
         )
         rate_scope = "expensive" if _is_expensive(request) else "standard"
-        principal = settings.demo_access_token_value or credential
-        fingerprint = demo_access_service.fingerprint(principal)
+        # Reviewers share one access code, so key the budget on the client
+        # rather than the credential; otherwise one reviewer exhausts it for all.
+        # Provider quota is protected separately by the shared provider budget.
+        fingerprint = demo_access_service.fingerprint(client_ip(request))
         result = await rate_limit_service.check(
             f"{rate_scope}:{fingerprint}",
             rate_limit,

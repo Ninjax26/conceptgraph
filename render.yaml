@@ -109,6 +109,8 @@ services:
         value: "30"
       - key: RATE_LIMIT_LOGIN_PER_MINUTE
         value: "10"
+      - key: CLIENT_IP_HEADER
+        value: CF-Connecting-IP
       - key: PROCESSING_CONCURRENCY
         value: "1"
       - key: PROCESSING_ROLE

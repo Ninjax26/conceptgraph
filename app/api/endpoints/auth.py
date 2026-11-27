@@ -1,5 +1,6 @@
 from fastapi import APIRouter, HTTPException, Request, Response, status
 
+from app.core.client_ip import client_ip
 from app.core.config import settings
 from app.schemas.auth import AccessCodeRequest, AuthSessionResponse
 from app.services.security_service import demo_access_service, rate_limit_service
@@ -17,8 +18,7 @@ async def create_session(
     if not demo_access_service.enabled:
         return AuthSessionResponse(enabled=False, authenticated=True)
 
-    client_host = request.client.host if request.client else "unknown"
-    client_key = demo_access_service.fingerprint(client_host)
+    client_key = demo_access_service.fingerprint(client_ip(request))
     rate = await rate_limit_service.check(
         f"login:{client_key}",
         settings.rate_limit_login_per_minute,

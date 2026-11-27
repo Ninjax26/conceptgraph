@@ -119,7 +119,7 @@ class VectorAttemptScopeTests(unittest.TestCase):
             with patch.object(settings, "graph_projection_fencing_enabled", enabled):
                 service._ensure_qdrant_payload_indexes()
             self.assertEqual({call.kwargs["field_name"] for call in vector.create_payload_index.call_args_list},
-                {"upload_id", "identifier_terms", *(["execution_token"] if enabled else [])})
+                {"upload_id", "identifier_terms", "chunk_id", *(["execution_token"] if enabled else [])})
 
     def test_dense_and_identifier_search_apply_exact_document_task_pairs_before_limits(self):
         self.mixed_points()

@@ -1131,7 +1131,8 @@ class IngestionService:
     def _ensure_qdrant_payload_indexes(self) -> None:
         collection = self.vector_client.get_collection(self.collection_name)
         payload_schema = collection.payload_schema or {}
-        fields = ["upload_id", "identifier_terms"]
+        # chunk_id serves the graph prerequisite lookup in RetrievalService.
+        fields = ["upload_id", "identifier_terms", "chunk_id"]
         if settings.graph_projection_fencing_enabled:
             fields.append("execution_token")
         for field in fields:

@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.endpoints.ingest import build_pdf_response
+from app.core.client_ip import client_ip
 from app.core.config import settings
 from app.core.database import get_postgres_session
 from app.services.course_service import CourseNotFoundError, CourseNotReadyError, CourseService
@@ -42,8 +43,7 @@ def get_public_retrieval_service() -> RetrievalService:
 
 
 async def _apply_public_rate_limit(request: Request, response: Response) -> None:
-    client_host = request.client.host if request.client else "unknown"
-    fingerprint = demo_access_service.fingerprint(client_host)
+    fingerprint = demo_access_service.fingerprint(client_ip(request))
     result = await rate_limit_service.check(
         f"public-sample:{fingerprint}",
         settings.rate_limit_requests_per_minute,

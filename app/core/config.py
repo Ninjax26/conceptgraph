@@ -62,6 +62,11 @@ class Settings(BaseSettings):
         ge=1,
         alias="RATE_LIMIT_LOGIN_PER_MINUTE",
     )
+    # Header set by a trusted edge proxy that carries the real client IP, such as
+    # Cloudflare's CF-Connecting-IP on Render. Leave empty when the API is reached
+    # directly: any client can forge such a header, so it is read only when the
+    # deployment guarantees the edge overwrites it.
+    client_ip_header: str | None = Field(default=None, alias="CLIENT_IP_HEADER")
     processing_concurrency: int = Field(
         default=1,
         ge=1,
