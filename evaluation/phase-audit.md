@@ -36,7 +36,7 @@ The local launcher intentionally selects local Neo4j while other stores retain t
 
 ## Deployment state
 
-This audit was captured before rollout. GitHub authentication is available for the existing `Ninjax26/conceptgraph-portfolio` repository, and the user has signed in to the existing Render dashboard. The original upstream repository remains out of scope. A pre-rollout request to the existing deployed API's public readiness endpoint timed out after 45 seconds with no response, so that check did not confirm production health. Deployment/revision and smoke verification must be checked after rollout; this local audit alone is not deployment proof. No private ownership reassignment or paid-resource creation is included.
+This audit was captured before rollout. GitHub authentication is available for the existing `Ninjax26/conceptgraph` repository, and the user has signed in to the existing Render dashboard. The original upstream repository remains out of scope. A pre-rollout request to the existing deployed API's public readiness endpoint timed out after 45 seconds with no response, so that check did not confirm production health. Deployment/revision and smoke verification must be checked after rollout; this local audit alone is not deployment proof. No private ownership reassignment or paid-resource creation is included.
 
 ## Reproduction
 

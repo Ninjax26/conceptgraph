@@ -20,8 +20,8 @@ export default function Home(): JSX.Element {
         <div className="mx-auto flex w-[min(100%-2.5rem,1160px)] flex-wrap items-center justify-between gap-3 py-6 text-meta text-ink-muted">
           <span className="inline-flex items-center gap-2"><LogoMark className="h-5 w-5" /> ConceptGraph · a source-grounded portfolio project</span>
           <span className="flex flex-wrap gap-4">
-            <a className="hover:text-ink" href="https://github.com/Ninjax26/conceptgraph-portfolio" target="_blank" rel="noreferrer">GitHub</a>
-            <a className="hover:text-ink" href="https://github.com/Ninjax26/conceptgraph-portfolio/blob/main/evaluation/graph-dependent-findings.md" target="_blank" rel="noreferrer">Evaluation</a>
+            <a className="hover:text-ink" href="https://github.com/Ninjax26/conceptgraph" target="_blank" rel="noreferrer">GitHub</a>
+            <a className="hover:text-ink" href="https://github.com/Ninjax26/conceptgraph/blob/main/evaluation/graph-dependent-findings.md" target="_blank" rel="noreferrer">Evaluation</a>
             <a className="hover:text-ink" href="https://conceptgraph-api.onrender.com/api/v1/ready" target="_blank" rel="noreferrer">API status</a>
           </span>
         </div>
@@ -302,7 +302,7 @@ function Principles(): JSX.Element {
                 On a synthetic 22-question fixture (three authored PDFs, November 2026) where a prerequisite lesson never names the concept being asked about, the share of questions with <em>all required source pages</em> after the evidence check rose from <strong className="tabular text-ink">18/54</strong> with vector search to <strong className="tabular text-ink">36/54</strong> with two-hop graph expansion (3 repeats).
               </p>
               <p className="text-meta text-ink-muted">Retrieval only, with an authored reference graph: it does not measure answer accuracy, LLM graph extraction or real course material. The original benchmark was unchanged (17/17).</p>
-              <a className="inline-flex items-center gap-1 font-medium text-accent hover:underline" href="https://github.com/Ninjax26/conceptgraph-portfolio/blob/main/evaluation/graph-dependent-findings.md" target="_blank" rel="noreferrer">
+              <a className="inline-flex items-center gap-1 font-medium text-accent hover:underline" href="https://github.com/Ninjax26/conceptgraph/blob/main/evaluation/graph-dependent-findings.md" target="_blank" rel="noreferrer">
                 Read the methodology <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
               </a>
             </div>

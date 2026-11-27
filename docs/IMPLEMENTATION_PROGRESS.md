@@ -247,7 +247,7 @@ Updated: 2026-11-03 (India). This is the current roadmap; older numbered scaling
 - Use isolated local data for worker, hard-kill, cleanup and benchmark tests. Never delete, rebuild or reassign production uploads for testing.
 - Keep the existing free Render API/frontend and combined ingestion role. Separate workers are tested locally; paid Render workers are not authorized.
 - Preserve auth, READY eligibility, leases/task-token fencing, advisory locks, transaction boundaries, checkpoints, deletion and compensating cross-store cleanup. Private workspaces remain deferred.
-- Commit and push only scoped verified work to `origin` (`Ninjax26/conceptgraph-portfolio`), never upstream. Keep secrets, personal interview notes, private PDFs and human reviewer information local.
+- Commit and push only scoped verified work to `origin` (`Ninjax26/conceptgraph`), never upstream. Keep secrets, personal interview notes, private PDFs and human reviewer information local.
 - Deploy only after tests/builds pass. Check the actual API revision, readiness and frontend routes. A healthy readiness endpoint is not an answer-quality or load test.
 - Reversible schema changes need isolated migration/restart tests before release; destructive changes or paid infrastructure require user approval.
 
@@ -648,7 +648,7 @@ release verification separately.
 27 October durable-deletion release
 c691dc30a0e4dee329a7899fbee496cbcb253e91 (application fix 4fadd1e,
 unittest compatibility correction c691dc3): scoped code, tests and sanitized
-reports were pushed to origin/main. [GitHub CI run 40519193253](https://github.com/Ninjax26/conceptgraph-portfolio/actions/runs/40519193253)
+reports were pushed to origin/main. [GitHub CI run 40519193253](https://github.com/Ninjax26/conceptgraph/actions/runs/40519193253)
 passed. The existing free Render API /api/v1/ready returned HTTP 200 at this
 exact revision, combined processing role, graph/ingestion available and no
 degraded services. The frontend /sample returned HTTP 200; its public data
@@ -707,7 +707,7 @@ verification separately.
 
 27 October deleted-intent sweep release
 `693b82666004f3b0dd7c815e34b371bc5091e1e1`: seven scoped files
-were pushed to `origin/main`. [GitHub CI run 40488582142](https://github.com/Ninjax26/conceptgraph-portfolio/actions/runs/40488582142)
+were pushed to `origin/main`. [GitHub CI run 40488582142](https://github.com/Ninjax26/conceptgraph/actions/runs/40488582142)
 passed. The free Render API `/api/v1/ready` returned HTTP 200 at this exact
 revision, combined processing role, and graph/ingestion available. The
 frontend `/sample` route returned HTTP 200; the public sample API returned
@@ -740,7 +740,7 @@ interval. Automatic graph-only continuation remains disabled. Record full
 suite and release verification separately.
 
 27 October deleted-source recovery release `2cf984c7dd6ab5b589b44ca76b2b98c30ceb09f5`:
-eight scoped files were pushed to `origin/main`. [GitHub CI run 40472570525](https://github.com/Ninjax26/conceptgraph-portfolio/actions/runs/40472570525)
+eight scoped files were pushed to `origin/main`. [GitHub CI run 40472570525](https://github.com/Ninjax26/conceptgraph/actions/runs/40472570525)
 passed. The free Render API `/api/v1/ready` returned HTTP 200 at this exact
 revision, combined processing role, zero queued jobs, no degraded services,
 and graph/ingestion available. The frontend `/sample` route returned HTTP 200;
@@ -770,7 +770,7 @@ automatic continuation can be enabled. The backend suite passed 539 tests and
 checks passed. Record release verification separately.
 
 27 October source-generation release `bb9f44b50e79ed4ae78f7ed247a208dc11b14eaf`:
-ten scoped files were pushed to `origin/main`. [GitHub CI run 40470405867](https://github.com/Ninjax26/conceptgraph-portfolio/actions/runs/40470405867)
+ten scoped files were pushed to `origin/main`. [GitHub CI run 40470405867](https://github.com/Ninjax26/conceptgraph/actions/runs/40470405867)
 passed. The free Render API `/api/v1/ready` returned HTTP 200 at this exact
 revision, combined processing role, zero queued jobs, no degraded services,
 and graph/ingestion available. The frontend `/sample` route returned HTTP 200;
@@ -799,7 +799,7 @@ temporary config file and Python bytecode writes; the same checks passed with
 workspace write permission. Record release verification separately.
 
 27 October deletion-fence release `0f8731367f5a4b492bf867cd837329ef784bc799`:
-11 scoped files were pushed to `origin/main`. [GitHub CI run 40469649852](https://github.com/Ninjax26/conceptgraph-portfolio/actions/runs/40469649852)
+11 scoped files were pushed to `origin/main`. [GitHub CI run 40469649852](https://github.com/Ninjax26/conceptgraph/actions/runs/40469649852)
 passed. The free Render API `/api/v1/ready` returned HTTP 200 with this exact
 revision, combined processing role, zero queued jobs, no degraded services,
 and graph/ingestion available. The public frontend `/sample` route returned
@@ -835,7 +835,7 @@ completion and bounded dispatch remain before automatic continuation can run.
 Record release verification separately.
 
 27 October generation-fence release `03e9cc5767a1caf7e205fea767cf7887af3f9325`:
-ten scoped files were pushed to `origin/main`. [GitHub CI run 40404315938](https://github.com/Ninjax26/conceptgraph-portfolio/actions/runs/40404315938)
+ten scoped files were pushed to `origin/main`. [GitHub CI run 40404315938](https://github.com/Ninjax26/conceptgraph/actions/runs/40404315938)
 completed successfully. The free Render API readiness endpoint returned HTTP
 200 with this exact revision, combined processing role, zero queued jobs, no
 degraded services, and graph/ingestion available. The public `/sample` route
@@ -870,7 +870,7 @@ Record release/deployment separately.
 
 26 October deleted-source discovery release
 `4d9a57eb4cf1c8bc36d62741bbb9acf5d688e43b`: seven scoped files
-were pushed to `origin/main`. [GitHub CI run 40362701711](https://github.com/Ninjax26/conceptgraph-portfolio/actions/runs/40362701711)
+were pushed to `origin/main`. [GitHub CI run 40362701711](https://github.com/Ninjax26/conceptgraph/actions/runs/40362701711)
 passed. The public API `/api/v1/ready` returned HTTP 200 at this exact
 revision, combined role, queue depth zero, no degraded services, with graph
 and ingestion available. The public `/sample` page rendered its saved answer,
@@ -895,7 +895,7 @@ was used. Automatic continuation and reconciliation remain unfinished.
 
 26 October obsolete-publication cleanup release
 `6c3c699911da43a156393ddd818d63ef6363ac1d`: seven scoped files were
-pushed to `origin/main`. [GitHub CI run 40325225703](https://github.com/Ninjax26/conceptgraph-portfolio/actions/runs/40325225703)
+pushed to `origin/main`. [GitHub CI run 40325225703](https://github.com/Ninjax26/conceptgraph/actions/runs/40325225703)
 passed. The first public readiness call timed out during a cold start; the next
 returned the prior revision, then `/api/v1/ready` returned HTTP 200 with this
 exact revision, combined role, queue depth zero, no degraded services and
@@ -924,7 +924,7 @@ hard-kill recovery and automatic continuation. Record release verification
 separately.
 
 26 October marker-cleanup release `0ab762aa41acc7b5184d3e0aa7f57c1fa6cb383f`:
-seven scoped files were pushed to `origin/main`. [GitHub CI run 40292277384](https://github.com/Ninjax26/conceptgraph-portfolio/actions/runs/40292277384)
+seven scoped files were pushed to `origin/main`. [GitHub CI run 40292277384](https://github.com/Ninjax26/conceptgraph/actions/runs/40292277384)
 passed. The public API `/api/v1/ready` returned HTTP 200 with this exact
 revision, combined processing role, queue depth zero, no degraded services and
 `graph_available=true`. The public `/sample` page rendered a saved answer,
@@ -952,7 +952,7 @@ Record release verification separately.
 26 October receipt release `81b8a4aef6efe19abff096f104c7801740eec213`:
 eight scoped files were pushed to `origin/main` after 528 backend tests, nine
 frontend tests, the TypeScript/Vite build and 38 isolated PostgreSQL checks
-passed. [GitHub CI run 40236470973](https://github.com/Ninjax26/conceptgraph-portfolio/actions/runs/40236470973)
+passed. [GitHub CI run 40236470973](https://github.com/Ninjax26/conceptgraph/actions/runs/40236470973)
 passed. The public API `/api/v1/ready` returned HTTP 200 with that exact
 revision, combined processing role, queue depth zero, no degraded services,
 and `graph_available=true`. The public `/sample` page rendered a saved answer,
@@ -979,7 +979,7 @@ job completion, cross-store crash/deletion reconciler or activation. Record
 release verification separately after pushing; this checkpoint alone does not
 complete Phase 3.
 
-25 October remote-marker release `db97255b14d6b89bbd44059f18a140cc1ef0e35e`: eight scoped files were pushed only to `origin/main`. [GitHub CI run 40217107770](https://github.com/Ninjax26/conceptgraph-portfolio/actions/runs/40217107770) passed. The public API `/api/v1/ready` returned HTTP 200 with this exact revision, combined processing role, queue depth zero and ingestion available. It still reported `degraded_services=[neo4j]` and `graph_available=false`, as the previous revision did; the cause remains unconfirmed. The public `/sample` page rendered its saved answer, three source-page links and a three-concept/two-relationship illustration. That prepared preview does not verify live Neo4j, and no frontend code changed. No hosted provider or production test-data call was made. The marker/intent have no runtime caller and automatic continuation remains disabled. This release-verification note remains local until the next substantive release to avoid a docs-only redeployment.
+25 October remote-marker release `db97255b14d6b89bbd44059f18a140cc1ef0e35e`: eight scoped files were pushed only to `origin/main`. [GitHub CI run 40217107770](https://github.com/Ninjax26/conceptgraph/actions/runs/40217107770) passed. The public API `/api/v1/ready` returned HTTP 200 with this exact revision, combined processing role, queue depth zero and ingestion available. It still reported `degraded_services=[neo4j]` and `graph_available=false`, as the previous revision did; the cause remains unconfirmed. The public `/sample` page rendered its saved answer, three source-page links and a three-concept/two-relationship illustration. That prepared preview does not verify live Neo4j, and no frontend code changed. No hosted provider or production test-data call was made. The marker/intent have no runtime caller and automatic continuation remains disabled. This release-verification note remains local until the next substantive release to avoid a docs-only redeployment.
 
 25 October local remote-marker checkpoint: an optional `GraphPublication` node is
 written in the same Neo4j managed transaction as a replacement projection, with
@@ -993,11 +993,11 @@ no hosted provider calls or production test-data mutations. This is **not** a
 PostgreSQL receipt, completion protocol, deletion reconciler, or Phase 3 completion.
 The refreshed report is [graph-projection-current.md](../evaluation/graph-projection-current.md).
 
-25 October publication-intent release `9cffa4a2f73dda616e6df5e5c7fd7996a6bc8b35`: the eight scoped files were pushed only to `origin/main`. [GitHub CI run 40197802932](https://github.com/Ninjax26/conceptgraph-portfolio/actions/runs/40197802932) passed. The public API `/api/v1/ready` returned HTTP 200 with this exact revision, combined processing role, queue depth zero and ingestion available. It still reported `degraded_services=[neo4j]` and `graph_available=false`; the earlier revision had the same degradation, and its cause remains unconfirmed. The public `/sample` page rendered a saved answer, three source links and a three-concept/two-relationship illustration; that read-only preview does not test live Neo4j. No frontend code changed, and the static site's exact deployed commit was not exposed. No hosted model or production test-data call was made. Automatic graph continuation is still disabled; the intent has no runtime caller or remote-write receipt. This release-verification note remains local until the next substantive release to avoid a docs-only redeployment.
+25 October publication-intent release `9cffa4a2f73dda616e6df5e5c7fd7996a6bc8b35`: the eight scoped files were pushed only to `origin/main`. [GitHub CI run 40197802932](https://github.com/Ninjax26/conceptgraph/actions/runs/40197802932) passed. The public API `/api/v1/ready` returned HTTP 200 with this exact revision, combined processing role, queue depth zero and ingestion available. It still reported `degraded_services=[neo4j]` and `graph_available=false`; the earlier revision had the same degradation, and its cause remains unconfirmed. The public `/sample` page rendered a saved answer, three source links and a three-concept/two-relationship illustration; that read-only preview does not test live Neo4j. No frontend code changed, and the static site's exact deployed commit was not exposed. No hosted model or production test-data call was made. Automatic graph continuation is still disabled; the intent has no runtime caller or remote-write receipt. This release-verification note remains local until the next substantive release to avoid a docs-only redeployment.
 
 25 October local publication-intent checkpoint: added an additive `graph_publication_intents` table and internal `stage_publication_intent` operation. It records the exact validated draft digest under the current document/job fence, leaves commit to the caller and survives document/job deletion for future late-write reconciliation. It is disconnected from all runtime dispatch and performs no remote write. Four new offline tests bring the backend suite to 518 passing tests (`.venv/bin/python -m unittest discover -s tests -q`, 6.993 seconds). The isolated PostgreSQL graph-job runner passes 37 checks, including intent persistence across initialization/replay and survival after committed fixture deletion; it removes its random schema and makes zero hosted calls. Nine frontend tests, `npm run build` (TypeScript and Vite), `compileall` and diff checks pass. The first build and compile attempts failed because the default sandbox denied writing Vite's temporary config and Python bytecode under the repository; the approved build and a retry with `PYTHONPYCACHEPREFIX=/private/tmp/conceptgraph-pycache` passed. This is **not** a publication receipt, reconciler, safe late-write cleanup or Phase 3 completion. The existing staging/dispatch flags remain off. See [the intent contract](GRAPH_PUBLICATION_INTENTS.md) and the isolated report for source hashes. The release result is recorded above.
 
-25 October provider-admission release `0c497da49fafc8c1ab1587951bb6709243441ecc`: pushed only to `origin/main`; [GitHub CI run 40160715804](https://github.com/Ninjax26/conceptgraph-portfolio/actions/runs/40160715804) completed successfully. The pre-push offline checks were 514 backend tests, nine frontend tests, TypeScript/Vite build, `compileall` and diff checks; see the local checkpoint below for timings and the unsupported generic `npm test` command. The public API `/api/v1/ready` returned HTTP 200 with this exact revision in combined mode, queue depth zero and ingestion available. It also reported `degraded_services=[neo4j]` and `graph_available=false`, as it had for the previous revision; the cause remains unconfirmed. The public `/sample` page rendered a saved answer, three source-page links and an illustrated three-concept/two-relationship graph, without a hosted model request. The Render dashboard was signed out, so service logs and the static frontend's exact deployed commit were not verified; no frontend code changed in this release. This release does not complete Phase 3 or establish live graph health. This verification note remains local until the next substantive release to avoid a duplicate docs-only deployment.
+25 October provider-admission release `0c497da49fafc8c1ab1587951bb6709243441ecc`: pushed only to `origin/main`; [GitHub CI run 40160715804](https://github.com/Ninjax26/conceptgraph/actions/runs/40160715804) completed successfully. The pre-push offline checks were 514 backend tests, nine frontend tests, TypeScript/Vite build, `compileall` and diff checks; see the local checkpoint below for timings and the unsupported generic `npm test` command. The public API `/api/v1/ready` returned HTTP 200 with this exact revision in combined mode, queue depth zero and ingestion available. It also reported `degraded_services=[neo4j]` and `graph_available=false`, as it had for the previous revision; the cause remains unconfirmed. The public `/sample` page rendered a saved answer, three source-page links and an illustrated three-concept/two-relationship graph, without a hosted model request. The Render dashboard was signed out, so service logs and the static frontend's exact deployed commit were not verified; no frontend code changed in this release. This release does not complete Phase 3 or establish live graph health. This verification note remains local until the next substantive release to avoid a duplicate docs-only deployment.
 
 25 October local Cohere rerank-usage checkpoint: the Cohere v2 adapter now captures the response's reported `meta.billed_units.search_units` for each actual rerank HTTP call. These units are separate from estimated/reported tokens and are not presented as money or a universal quota count. The provider status metrics expose reported unit counts per process, provider and operation; responses without valid unit metadata remain unknown. The call measurement covers HTTP status/JSON receipt, records no query/document text and does not alter ranking behavior. Three new offline tests cover aggregation, invalid/missing metadata and a mocked Cohere response. Full backend suite: 514 tests pass (10.058 seconds); frontend: nine tests pass with `npm run test:frontend`; `npm run build` passes (TypeScript plus Vite, 14.23 seconds); `compileall` and `git diff --check` pass. No hosted calls or production mutations. An initial generic `npm test -- --run` failed because this repository has no `test` script; `npm run test:frontend` is the declared command and passed. Changes remain local and uncommitted. Qdrant-hosted embedding usage is not captured, and Cohere billed search units do not establish complete cost/quota accounting. Source: [Cohere v2 rerank response reference](https://docs.cohere.com/v2/reference/rerank).
 

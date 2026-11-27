@@ -247,7 +247,7 @@ Generic purple gradients, excessive pills and cards, oversized dashboard titles,
 
 ## 10. Sources and limitations
 
-- [ConceptGraph public repository / README](https://github.com/Ninjax26/conceptgraph-portfolio) — feature and architecture baseline.
+- [ConceptGraph public repository / README](https://github.com/Ninjax26/conceptgraph) — feature and architecture baseline.
 - [Public ConceptGraph frontend](https://conceptgraph-frontend.onrender.com/) — implementation target referenced by the repository; verify exact existing routes locally.
 - [Refero Styles — popular](https://styles.refero.design/?sort=popular) and the four individual style pages linked in section 2.
 - [WCAG 2.2](https://www.w3.org/TR/WCAG22/) — accessibility target.

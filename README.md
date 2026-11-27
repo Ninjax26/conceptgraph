@@ -2,7 +2,7 @@
 
 **Source-grounded GraphRAG for course PDFs.** Upload lecture notes, get an evidence-linked concept map, and ask questions that are answered with page-level citations, or refused when the material doesn't support an answer.
 
-[Live app](https://conceptgraph-frontend.onrender.com/) · [No-login preview](https://conceptgraph-frontend.onrender.com/sample) · [API readiness](https://conceptgraph-api.onrender.com/api/v1/ready) · [CI](https://github.com/Ninjax26/conceptgraph-portfolio/actions/workflows/ci.yml) · [Docs](docs/README.md)
+[Live app](https://conceptgraph-frontend.onrender.com/) · [No-login preview](https://conceptgraph-frontend.onrender.com/sample) · [API readiness](https://conceptgraph-api.onrender.com/api/v1/ready) · [CI](https://github.com/Ninjax26/conceptgraph/actions/workflows/ci.yml) · [Docs](docs/README.md)
 
 ![ConceptGraph prepared sample: a cited answer, its evidence passages and the concept map with TLS selected](public/dashboard-preview.jpeg)
 
@@ -67,4 +67,4 @@ Reviewers share data and one access code. Rate limits and provider metrics are p
 
 Interface design: [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md).
 
-Developed in the [conceptgraph-portfolio repository](https://github.com/Ninjax26/conceptgraph-portfolio), based on the [original ConceptGraph project](https://github.com/Ninjax26/conceptgraph).
+Developed in the [conceptgraph-portfolio repository](https://github.com/Ninjax26/conceptgraph), based on the [original ConceptGraph project](https://github.com/Ninjax26/conceptgraph).

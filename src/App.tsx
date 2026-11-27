@@ -83,7 +83,7 @@ export default function App(): JSX.Element {
                 </span>
               ) : null}
               <a
-                href="https://github.com/Ninjax26/conceptgraph-portfolio"
+                href="https://github.com/Ninjax26/conceptgraph"
                 target="_blank"
                 rel="noreferrer"
                 className="icon-btn tooltip tooltip-end hidden sm:inline-grid"
