@@ -1,0 +1,105 @@
+{
+  "name": "Frozen corpus held-out graph-context questions v1",
+  "course_id": "frozen-v1",
+  "annotation_note": "Authored and labelled 2026-11-27 before changing how graph-linked prerequisite pages are scored. n01/n02 target prerequisite pages whose text never uses the full concept name; n03/n04 are controls. Forbidden sources are two-hop pages that an 'immediately before' question must not cite. n05 must be refused.",
+  "questions": [
+    {
+      "id": "n01",
+      "question": "What do I need to understand immediately before chemical equilibrium, and what does that topic explain?",
+      "category": "prerequisite_one_hop",
+      "expected_document": "chemical-reactions.pdf",
+      "expected_page": 3,
+      "expected_sources": [
+        {
+          "document_name": "chemical-reactions.pdf",
+          "page_number": 3
+        }
+      ],
+      "required_phrases": [
+        "temperature"
+      ],
+      "forbidden_sources": [
+        {
+          "document_name": "chemical-reactions.pdf",
+          "page_number": 2
+        }
+      ],
+      "should_refuse": false
+    },
+    {
+      "id": "n02",
+      "question": "What should I study right before equilibrium price, and what does that lesson cover?",
+      "category": "prerequisite_one_hop",
+      "expected_document": "market-economics.pdf",
+      "expected_page": 2,
+      "expected_sources": [
+        {
+          "document_name": "market-economics.pdf",
+          "page_number": 2
+        }
+      ],
+      "required_phrases": [
+        "demand curve slopes downward"
+      ],
+      "forbidden_sources": [],
+      "should_refuse": false
+    },
+    {
+      "id": "n03",
+      "question": "Which lesson comes directly before price elasticity, and what does it explain?",
+      "category": "prerequisite_one_hop",
+      "expected_document": "market-economics.pdf",
+      "expected_page": 3,
+      "expected_sources": [
+        {
+          "document_name": "market-economics.pdf",
+          "page_number": 3
+        }
+      ],
+      "required_phrases": [
+        "quantity supplied equals the quantity demanded"
+      ],
+      "forbidden_sources": [
+        {
+          "document_name": "market-economics.pdf",
+          "page_number": 2
+        }
+      ],
+      "should_refuse": false
+    },
+    {
+      "id": "n04",
+      "question": "What comes immediately before osmosis, and what does that lesson describe?",
+      "category": "prerequisite_one_hop",
+      "expected_document": "cell-biology.pdf",
+      "expected_page": 3,
+      "expected_sources": [
+        {
+          "document_name": "cell-biology.pdf",
+          "page_number": 3
+        }
+      ],
+      "required_phrases": [
+        "higher concentration"
+      ],
+      "forbidden_sources": [
+        {
+          "document_name": "cell-biology.pdf",
+          "page_number": 2
+        }
+      ],
+      "should_refuse": false
+    },
+    {
+      "id": "n05",
+      "question": "What do I need immediately before chemical equilibrium, and what pressure does that lesson specify?",
+      "category": "unsupported",
+      "expected_document": null,
+      "expected_page": null,
+      "expected_sources": [],
+      "required_phrases": [],
+      "forbidden_sources": [],
+      "should_refuse": true
+    }
+  ]
+}

@@ -1,39 +1,46 @@
-import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { motion, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from "framer-motion";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import {
+  motion, useInView, useMotionTemplate, useMotionValue, useMotionValueEvent, useReducedMotion, useScroll, useSpring, useTransform,
+} from "framer-motion";
 import {
   IconBrightnessDown, IconBrightnessUp, IconCaretDownFilled, IconCaretLeftFilled, IconCaretRightFilled, IconCaretUpFilled,
-  IconChevronUp, IconCommand, IconMicrophone, IconMoon, IconPlayerSkipForward, IconPlayerTrackNext, IconPlayerTrackPrev,
-  IconSearch, IconTable, IconVolume, IconVolume2, IconVolume3, IconWorld,
+  IconChevronUp, IconCommand, IconMicrophone, IconMoon, IconPlayerPauseFilled, IconPlayerPlayFilled, IconPlayerSkipForward,
+  IconPlayerTrackNext, IconPlayerTrackPrev, IconSearch, IconTable, IconVolume, IconVolume2, IconVolume3, IconWorld,
 } from "@tabler/icons-react";
 
 import { useMediaQuery } from "@/lib/hooks";
 import { cn } from "@/lib/utils";
 
+export type ScreenMedia = { webm: string; mp4: string; poster: string; label: string };
+
 /**
- * Scroll-driven laptop reveal, restored from c6430ca and adapted to the
- * design system. The lid starts at ~17° and, as the reader scrolls, the screen
- * descends, rotates toward the viewer and grows; the last part of the runway
- * holds the full 16:9 preview before the section releases. Everything animates
- * transforms and opacity only; the runway is measured by framer-motion, and the
- * keyboard scale uses a ResizeObserver rather than per-scroll layout reads.
+ * Scroll-driven laptop reveal (restored from c6430ca). The lid starts at ~17°;
+ * as the reader scrolls the screen descends, rotates toward the viewer, powers
+ * on and grows while the keyboard deck folds away, then the full 16:9 frame
+ * holds before the section releases. The screen plays a muted recording of the
+ * real sample explorer only while it faces the viewer and is on screen, and a
+ * visible control pauses it (WCAG 2.2.2). Only transforms and opacity animate.
  * Reduced motion or a cramped viewport renders a front-facing static frame in
- * normal document flow.
+ * normal flow; with reduced motion the recording does not autoplay.
  */
-export function MacbookReveal({ src, alt, children }: { src: string; alt: string; children?: ReactNode }): JSX.Element {
+export function MacbookReveal({ media, children }: { media: ScreenMedia; children?: ReactNode }): JSX.Element {
   const reduced = useReducedMotion();
   // Short or narrow viewports can't hold the opened 16:9 frame with its heading.
   const roomy = useMediaQuery("(min-width: 768px) and (min-height: 620px)");
-  if (reduced || !roomy) return <StaticLaptop src={src} alt={alt}>{children}</StaticLaptop>;
-  return <AnimatedLaptop src={src} alt={alt}>{children}</AnimatedLaptop>;
+  if (reduced || !roomy) return <StaticLaptop media={media} autoplay={!reduced}>{children}</StaticLaptop>;
+  return <AnimatedLaptop media={media}>{children}</AnimatedLaptop>;
 }
 
-function AnimatedLaptop({ src, alt, children }: { src: string; alt: string; children?: ReactNode }): JSX.Element {
+function AnimatedLaptop({ media, children }: { media: ScreenMedia; children?: ReactNode }): JSX.Element {
   const runway = useRef<HTMLElement>(null);
   const screen = useRef<HTMLDivElement>(null);
   const deckScale = useMotionValue(1);
   const { scrollYProgress } = useScroll({ target: runway, offset: ["start 56px", "end end"] });
-  // A light spring smooths fast and reverse scrolling without lagging behind.
-  const progress = useSpring(scrollYProgress, { stiffness: 220, damping: 34, mass: 0.35 });
+  // A soft spring smooths wheel steps, fast flicks and reverse scrolling.
+  const progress = useSpring(scrollYProgress, { stiffness: 170, damping: 30, mass: 0.45, restDelta: 0.0005 });
+  const visible = useInView(screen, { amount: 0.4 });
+  const [facing, setFacing] = useState(false);
+  useMotionValueEvent(progress, "change", (value) => setFacing(value > 0.42));
 
   useLayoutEffect(() => {
     const node = screen.current;
@@ -45,25 +52,39 @@ function AnimatedLaptop({ src, alt, children }: { src: string; alt: string; chil
     return () => observer.disconnect();
   }, [deckScale]);
 
-  // 0 → 0.72: open and grow. 0.72 → 1: hold the full frame, then release.
-  const lid = useTransform(progress, [0, 0.62], [17, 0]);
-  const scale = useTransform(progress, [0, 0.72], [0.7, 1]);
-  const lift = useTransform(progress, [0, 0.72], ["-5%", "0%"]);
-  const deckOpacity = useTransform(progress, [0.18, 0.62], [1, 0]);
-  const deckAngle = useTransform(progress, [0, 0.62], [66, 88]);
-  const glow = useTransform(progress, [0.2, 0.72], [0.25, 0.9]);
-  const headingOpacity = useTransform(progress, [0, 0.12], [1, 0.85]);
+  // 0 → 0.66: open, power on and grow. 0.66 → 1: hold the full frame, then release.
+  const lid = useTransform(progress, [0, 0.58], [17, 0]);
+  const scale = useTransform(progress, [0, 0.66], [0.72, 1]);
+  const lift = useTransform(progress, [0, 0.66], ["-5%", "0%"]);
+  const deckAngle = useTransform(progress, [0, 0.6], [66, 89]);
+  const deckOpacity = useTransform(progress, [0.3, 0.6], [1, 0]);
+  const deckDrop = useTransform(progress, [0.3, 0.62], ["0%", "6%"]);
+  const power = useTransform(progress, [0.12, 0.46], [1, 0]);
+  const glow = useTransform(progress, [0.2, 0.66], [0.15, 0.9]);
+  const glareX = useTransform(progress, [0, 0.66], ["-60%", "120%"]);
+  const glareOpacity = useTransform(progress, [0, 0.3, 0.66, 0.8], [0, 0.55, 0.25, 0]);
+  const shadowScale = useTransform(progress, [0, 0.66], [0.7, 1]);
+  const shadowOpacity = useTransform(progress, [0, 0.66], [0.25, 0.55]);
+  const headingY = useTransform(progress, [0, 0.4], [0, -10]);
+  const glare = useMotionTemplate`translateX(${glareX}) skewX(-18deg)`;
 
   return (
-    <section ref={runway} className="mac-runway" aria-label="The reviewer workspace">
+    <section ref={runway} className="mac-runway" aria-label="Workspace preview">
       <div className="mac-stage">
-        <motion.div style={{ opacity: headingOpacity }} className="relative z-10 px-5 text-center">{children}</motion.div>
+        <motion.div style={{ y: headingY }} className="relative z-10 px-5 text-center">{children}</motion.div>
         <motion.div ref={screen} className="mac-device" style={{ scale, y: lift }}>
           <motion.div aria-hidden="true" className="mac-glow" style={{ opacity: glow }} />
+          <motion.div aria-hidden="true" className="mac-shadow" style={{ scaleX: shadowScale, opacity: shadowOpacity }} />
           <motion.div className="mac-display" style={{ rotateX: lid }}>
-            <img src={src} width={1920} height={1080} alt={alt} loading="lazy" decoding="async" />
+            <span aria-hidden="true" className="mac-camera" />
+            <div className="mac-screen">
+              <ScreenVideo media={media} visible={facing && visible} autoplay showControl={facing} />
+              <motion.div aria-hidden="true" className="mac-power" style={{ opacity: power }} />
+              <motion.div aria-hidden="true" className="mac-glare" style={{ opacity: glareOpacity, transform: glare }} />
+            </div>
           </motion.div>
-          <motion.div className="mac-deck" aria-hidden="true" style={{ opacity: deckOpacity, rotateX: deckAngle }}>
+          <motion.div className="mac-deck" aria-hidden="true" style={{ opacity: deckOpacity, rotateX: deckAngle, y: deckDrop }}>
+            <div className="mac-hinge" />
             <motion.div className="mac-keyboard" style={{ scale: deckScale }}>
               <div className="relative h-10 w-full"><div className="absolute inset-x-0 mx-auto h-4 w-[80%] bg-[#050505]" /></div>
               <div className="relative flex">
@@ -81,18 +102,87 @@ function AnimatedLaptop({ src, alt, children }: { src: string; alt: string; chil
   );
 }
 
-function StaticLaptop({ src, alt, children }: { src: string; alt: string; children?: ReactNode }): JSX.Element {
+function StaticLaptop({ media, autoplay, children }: { media: ScreenMedia; autoplay: boolean; children?: ReactNode }): JSX.Element {
+  const frame = useRef<HTMLDivElement>(null);
+  const visible = useInView(frame, { amount: 0.4 });
   return (
-    <section className="mac-static" aria-label="The reviewer workspace">
+    <section className="mac-static" aria-label="Workspace preview">
       <div className="px-5 text-center">{children}</div>
-      <div className="relative mx-auto mt-8 w-[min(92%,64rem)]">
+      <div ref={frame} className="relative mx-auto mt-8 w-[min(92%,64rem)]">
         <div aria-hidden="true" className="mac-glow opacity-80" />
         <div className="mac-display">
-          <img src={src} width={1920} height={1080} alt={alt} loading="lazy" decoding="async" />
+          <span aria-hidden="true" className="mac-camera" />
+          <div className="mac-screen"><ScreenVideo media={media} visible={visible} autoplay={autoplay} /></div>
         </div>
         <div aria-hidden="true" className="mx-auto h-3 w-[104%] -translate-x-[2%] rounded-b-xl bg-[#2a2b30] shadow-[0_10px_24px_-12px_rgb(0_0_0/0.6)]" />
       </div>
     </section>
+  );
+}
+
+/**
+ * Muted, looping recording. The reader's playback choice persists across
+ * scrolling. Visibility always controls whether the video can play.
+ */
+function ScreenVideo({ media, visible, autoplay, showControl = true }: {
+  media: ScreenMedia; visible: boolean; autoplay: boolean; showControl?: boolean;
+}): JSX.Element {
+  const video = useRef<HTMLVideoElement>(null);
+  const [playPreference, setPlayPreference] = useState<boolean | null>(null);
+  const [running, setRunning] = useState(false);
+  const shouldPlay = visible && (playPreference ?? autoplay);
+
+  useEffect(() => {
+    const node = video.current;
+    if (!node) return;
+    const syncPlayback = () => {
+      if (shouldPlay && document.visibilityState === "visible") {
+        void node.play().catch(() => undefined);
+      } else {
+        node.pause();
+      }
+    };
+    syncPlayback();
+    document.addEventListener("visibilitychange", syncPlayback);
+    return () => document.removeEventListener("visibilitychange", syncPlayback);
+  }, [shouldPlay]);
+
+  const toggle = () => {
+    const node = video.current;
+    if (!node) return;
+    if (!node.paused) {
+      setPlayPreference(false);
+      node.pause();
+    } else if (visible) {
+      setPlayPreference(true);
+      void node.play().catch(() => undefined);
+    }
+  };
+
+  return (
+    <>
+      <video
+        ref={video}
+        className="mac-video"
+        poster={media.poster}
+        muted
+        loop
+        playsInline
+        preload="none"
+        width={1600}
+        height={900}
+        aria-label={media.label}
+        onPlay={() => setRunning(true)}
+        onPause={() => setRunning(false)}
+      >
+        <source src={media.webm} type="video/webm" />
+        <source src={media.mp4} type="video/mp4" />
+      </video>
+      <button type="button" className={cn("mac-toggle", !showControl && "mac-toggle-hidden")} tabIndex={showControl ? 0 : -1} onClick={toggle} aria-label={running ? "Pause the workspace recording" : "Play the workspace recording"}>
+        {running ? <IconPlayerPauseFilled className="h-3.5 w-3.5" aria-hidden="true" /> : <IconPlayerPlayFilled className="h-3.5 w-3.5" aria-hidden="true" />}
+        <span className="max-sm:sr-only">{running ? "Pause" : "Play"}</span>
+      </button>
+    </>
   );
 }
 

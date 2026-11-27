@@ -1,0 +1,159 @@
+{
+  "name": "Frozen corpus held-out prerequisite questions v1",
+  "course_id": "frozen-v1",
+  "annotation_note": "Authored and labelled 2026-11-27 before any change for the graph-dependent false refusals (g11, g12, g13, g15). Each supported question pairs a prerequisite request with a clause answered only by the prerequisite page; p07-p10 must be refused (prerequisite exists but the requested content is absent, or no prerequisite exists). Expected sources list the content page; the Learning Path page may also be cited.",
+  "questions": [
+    {
+      "id": "p01",
+      "question": "What must I learn before diffusion, and what does it say about how ions cross?",
+      "category": "prerequisite_one_hop",
+      "expected_document": "cell-biology.pdf",
+      "expected_page": 2,
+      "expected_sources": [
+        {
+          "document_name": "cell-biology.pdf",
+          "page_number": 2
+        }
+      ],
+      "required_phrases": [
+        "protein channels or carriers"
+      ],
+      "forbidden_sources": [],
+      "should_refuse": false
+    },
+    {
+      "id": "p02",
+      "question": "Before the equilibrium price lesson, which topic is required and how does it describe the slope of the demand curve?",
+      "category": "prerequisite_one_hop",
+      "expected_document": "market-economics.pdf",
+      "expected_page": 2,
+      "expected_sources": [
+        {
+          "document_name": "market-economics.pdf",
+          "page_number": 2
+        }
+      ],
+      "required_phrases": [
+        "slopes downward"
+      ],
+      "forbidden_sources": [],
+      "should_refuse": false
+    },
+    {
+      "id": "p03",
+      "question": "What do I need before chemical equilibrium, and what does it say about stirring?",
+      "category": "prerequisite_one_hop",
+      "expected_document": "chemical-reactions.pdf",
+      "expected_page": 3,
+      "expected_sources": [
+        {
+          "document_name": "chemical-reactions.pdf",
+          "page_number": 3
+        }
+      ],
+      "required_phrases": [
+        "Stirring increases the rate"
+      ],
+      "forbidden_sources": [],
+      "should_refuse": false
+    },
+    {
+      "id": "p04",
+      "question": "What is the foundational topic two steps before osmosis, and which molecules cross it readily?",
+      "category": "prerequisite_two_hop",
+      "expected_document": "cell-biology.pdf",
+      "expected_page": 2,
+      "expected_sources": [
+        {
+          "document_name": "cell-biology.pdf",
+          "page_number": 2
+        }
+      ],
+      "required_phrases": [
+        "oxygen and carbon dioxide"
+      ],
+      "forbidden_sources": [],
+      "should_refuse": false
+    },
+    {
+      "id": "p05",
+      "question": "Which lesson sits two steps before price elasticity, and what shifts the whole curve?",
+      "category": "prerequisite_two_hop",
+      "expected_document": "market-economics.pdf",
+      "expected_page": 2,
+      "expected_sources": [
+        {
+          "document_name": "market-economics.pdf",
+          "page_number": 2
+        }
+      ],
+      "required_phrases": [
+        "shift the whole curve"
+      ],
+      "forbidden_sources": [],
+      "should_refuse": false
+    },
+    {
+      "id": "p06",
+      "question": "What foundational lesson comes two steps before chemical equilibrium, and what happens when a solution's volume is doubled?",
+      "category": "prerequisite_two_hop",
+      "expected_document": "chemical-reactions.pdf",
+      "expected_page": 2,
+      "expected_sources": [
+        {
+          "document_name": "chemical-reactions.pdf",
+          "page_number": 2
+        }
+      ],
+      "required_phrases": [
+        "halves its concentration"
+      ],
+      "forbidden_sources": [],
+      "should_refuse": false
+    },
+    {
+      "id": "p07",
+      "question": "What must I learn before osmosis, and what voltage does it require?",
+      "category": "unsupported",
+      "expected_document": null,
+      "expected_page": null,
+      "expected_sources": [],
+      "required_phrases": [],
+      "forbidden_sources": [],
+      "should_refuse": true
+    },
+    {
+      "id": "p08",
+      "question": "Before price elasticity, which topic is required and what tax rate does it recommend?",
+      "category": "unsupported",
+      "expected_document": null,
+      "expected_page": null,
+      "expected_sources": [],
+      "required_phrases": [],
+      "forbidden_sources": [],
+      "should_refuse": true
+    },
+    {
+      "id": "p09",
+      "question": "What do I need to study before catalysts, and what does that lesson say about enzymes?",
+      "category": "unsupported",
+      "expected_document": null,
+      "expected_page": null,
+      "expected_sources": [],
+      "required_phrases": [],
+      "forbidden_sources": [],
+      "should_refuse": true
+    },
+    {
+      "id": "p10",
+      "question": "What is two steps before mitochondria, and how does it describe photosynthesis?",
+      "category": "unsupported",
+      "expected_document": null,
+      "expected_page": null,
+      "expected_sources": [],
+      "required_phrases": [],
+      "forbidden_sources": [],
+      "should_refuse": true
+    }
+  ]
+}

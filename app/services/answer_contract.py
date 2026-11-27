@@ -87,14 +87,49 @@ _EVIDENCE_ASSURANCE = re.compile(
 )
 
 
+# Figures in an answer must come from the cited passages or the question. List
+# enumerators ("1.", "(2)", "**(1)**") are formatting, not figures.
+_FIGURE = re.compile(r"(?<![\w.])[+\-−]?(?:\d+(?:[.,]\d+)*|\.\d+)")
+_LINE_ENUMERATOR = re.compile(
+    r"(?m)^[ \t>]*(?:[-*+][ \t]+)?(?:\*\*)?(?:\(\d{1,2}\)|\d{1,2}[.)])(?:\*\*)?(?=[ \t])"
+)
+_INLINE_ENUMERATOR = re.compile(r"(?:\*\*)?\(([1-9]\d?)\)(?:\*\*)?(?=[ \t]+[A-Za-z])")
+
+
+def _figures(text: str) -> set[str]:
+    def canonical(value: str) -> str:
+        value = value.lstrip("+").replace("−", "-")
+        sign = "-" if value.startswith("-") else ""
+        value = value.removeprefix("-")
+        if value.startswith("."):
+            value = "0" + value
+        value = value.replace(",", "") if re.fullmatch(r"\d{1,3}(?:,\d{3})+", value) else value
+        return sign + re.sub(r"\.0+$", "", value)
+    return {canonical(value) for value in _FIGURE.findall(text)}
+
+
+def unverified_figures(answer: str, question: str, passages: list[str]) -> set[str]:
+    body = _LINE_ENUMERATOR.sub(" ", _REFERENCE.sub("", answer))
+    paragraphs = []
+    for paragraph in body.split("\n"):
+        markers = [int(match[1]) for match in _INLINE_ENUMERATOR.finditer(paragraph)]
+        if len(markers) >= 2 and markers == list(range(1, len(markers) + 1)):
+            paragraph = _INLINE_ENUMERATOR.sub(" ", paragraph)
+        paragraphs.append(paragraph)
+    body = "\n".join(paragraphs)
+    return _figures(body) - _figures(question) - _figures(" ".join(passages))
+
+
 def has_unverified_detail(answer: str, question: str, sources: list[dict[str, Any]]) -> bool:
-    """Check two explicit claim forms; ordinary semantic support needs review."""
+    """Check explicit claim forms; ordinary semantic support needs review."""
     refs = citation_references(answer, sources)
     indices = {ref["index"] - 1 for ref in refs if ref["page_valid"]}
     if not indices:
         return False
     passages = [" ".join(str(sources[index].get("supporting_passage") or "").split())
                 for index in sorted(indices)]
+    if unverified_figures(answer, question, passages):
+        return True
     body = " ".join(_REFERENCE.sub("", answer).split())
     # A transport or protocol named by the reader may be discussed as missing.
     for term in _PROTOCOL_DETAIL.findall(body):

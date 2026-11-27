@@ -12,7 +12,9 @@ from app.services.rag_service import RetrievalMode, RetrievalService
 from app.services.rerank_service import RerankService
 from app.services.synthesis_service import SynthesisService
 from app.services.citation_service import prepare_evidence
-from app.services.graph_evidence import score_graph_prerequisites
+from app.services.graph_evidence import (
+    prerequisite_clause_refusal, score_graph_prerequisites, verified_prerequisite_evidence,
+)
 from app.services.course_service import CourseNotFoundError, CourseNotReadyError, CourseService
 from app.core.database import get_postgres_session
 
@@ -133,6 +135,20 @@ async def query_conceptgraph(
         graph_rerank_ms = (time.perf_counter() - graph_rerank_started) * 1000
         if supporting:
             sources, confidence = prepare_evidence(request.question, [*ranked_chunks, *supporting])
+    elif prerequisite_chunks and not sources:
+        # A question about the prerequisite page itself: admitted only when the
+        # documents state the path and the page passes the normal checks.
+        graph_rerank_started = time.perf_counter()
+        verified = await verified_prerequisite_evidence(
+            rerank_service, request.question, prerequisite_chunks,
+            retrieval_result.get("graph_context") or [], ranked_chunks,
+        )
+        graph_rerank_ms = (time.perf_counter() - graph_rerank_started) * 1000
+        if verified:
+            sources, confidence = verified
+    clause_reason = prerequisite_clause_refusal(request.question, sources)
+    if clause_reason:
+        sources, confidence = [], {"level": "insufficient", "score": 0.0, "evidence_count": 0, "reason": clause_reason}
     timings["rerank_ms"] = round(primary_rerank_ms + graph_rerank_ms, 2)
     timings["evidence_ms"] = round((time.perf_counter() - evidence_started) * 1000 - graph_rerank_ms, 2)
     timings["generation_ms"] = 0.0

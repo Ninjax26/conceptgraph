@@ -61,7 +61,7 @@ async def run(args):
     from app.services.rag_service import RetrievalService
     from app.services.rerank_service import RerankService
     from app.services.citation_service import prepare_evidence
-    from app.services.graph_evidence import score_graph_prerequisites
+    from app.services.graph_evidence import prerequisite_clause_refusal, score_graph_prerequisites, verified_prerequisite_evidence
     from app.schemas.extraction import GraphExtractionResponse, ConceptNode, ConceptRelationship
 
     torch.set_num_threads(2)
@@ -194,6 +194,16 @@ async def run(args):
                                 reranker, case["question"], found.get("graph_prerequisite_chunks") or [])
                             if supporting:
                                 sources, confidence = prepare_evidence(case["question"], [*ranked, *supporting])
+                        if not args.no_graph_evidence and not sources:
+                            verified = await verified_prerequisite_evidence(
+                                reranker, case["question"], found.get("graph_prerequisite_chunks") or [],
+                                found.get("graph_context") or [], ranked)
+                            if verified:
+                                sources, confidence = verified
+                        clause_reason = prerequisite_clause_refusal(case["question"], sources)
+                        if clause_reason:
+                            sources, confidence = [], {"level": "insufficient", "score": 0.0,
+                                                       "evidence_count": 0, "reason": clause_reason}
                     except Exception as exc:
                         error = type(exc).__name__
                     scored = score_retrieval_result(case, sources=sources, confidence=confidence,

@@ -158,3 +158,33 @@ def missing_requested_quantity(question: str, passages: Iterable[str]) -> str | 
 
 def quantity_refusal(question: str, sources: list[dict[str, Any]]) -> str | None:
     return missing_requested_quantity(question, (str(source.get("supporting_passage") or "") for source in sources))
+
+
+# Verbs that frame a request about a passage rather than name its content.
+_FRAMING = frozenset({"say", "says", "describe", "describes", "explain", "explains", "cover", "covers",
+                      "define", "defines", "mention", "mentions", "discuss", "discusses", "state", "states",
+                      "teach", "teaches", "happen", "happens", "lesson", "topic", "concept",
+                      "specify", "specifies", "give", "gives", "list", "lists", "recommend", "recommends",
+                      "main", "idea", "ideas", "point", "points", "key", "summary", "overview", "purpose", "about"})
+
+
+def clause_terms(question: str) -> list[str]:
+    """Specific terms of a request, ignoring words that only frame it."""
+    terms = (term[:-2] if term.endswith("'s") else term for term in specific_terms(question))
+    return [term for term in terms if term not in _FRAMING]
+
+
+def uncovered_terms(question: str, passages: Iterable[str]) -> list[str]:
+    """Specific terms of ``question`` that no single passage mentions in full.
+
+    Returns [] when one passage covers every term, otherwise the terms missing
+    from the best-covering passage.
+    """
+    terms = clause_terms(question)
+    best: list[str] | None = None
+    for passage in passages:
+        stems = {_stem(token) for token in _tokens(passage)}
+        missing = [term for term in terms if not _mentions(stems, term)]
+        if best is None or len(missing) < len(best):
+            best = missing
+    return terms if best is None else best

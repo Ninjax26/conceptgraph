@@ -1,0 +1,426 @@
+[
+  {
+    "fixture": "hold-prereq-after4",
+    "dataset": "Frozen corpus held-out prerequisite questions v1",
+    "graph_source": "Authored reference graph (reference_edges in the course fixture). Controls extraction quality; does not measure LLM extraction.",
+    "git_head": "18ef056a9555ddf121131d0f8365fb2a2d9d67c6",
+    "dataset_sha256": "f54ef2df2c0fc402080101b3cf1b4696518b15e676f717f69de3124520703f4f",
+    "modes": {
+      "vector_only": {
+        "supported": 6,
+        "unsupported": 4,
+        "complete": {
+          "raw_retrieval": 5,
+          "reranked_retrieval": 6,
+          "accepted_evidence": 2
+        },
+        "page_recall": {
+          "raw_retrieval": 0.833,
+          "reranked_retrieval": 1.0,
+          "accepted_evidence": 0.333
+        },
+        "phrases": [
+          2,
+          6
+        ],
+        "false_refusals": 4,
+        "admitted_unsupported": [],
+        "homonym_cited": [],
+        "first_loss": {
+          "refused_supported": 4,
+          "complete": 2,
+          "refused_ok": 4
+        },
+        "cases": {
+          "p01": "refused_supported",
+          "p02": "complete",
+          "p03": "refused_supported",
+          "p04": "refused_supported",
+          "p05": "complete",
+          "p06": "refused_supported",
+          "p07": "refused_ok",
+          "p08": "refused_ok",
+          "p09": "refused_ok",
+          "p10": "refused_ok"
+        },
+        "by_category": {
+          "prerequisite_one_hop": {
+            "n": 3,
+            "raw_retrieval": 2,
+            "reranked_retrieval": 3,
+            "accepted_evidence": 1,
+            "phrases_found": 1,
+            "phrases_total": 3,
+            "homonym_cited": 0
+          },
+          "prerequisite_two_hop": {
+            "n": 3,
+            "raw_retrieval": 3,
+            "reranked_retrieval": 3,
+            "accepted_evidence": 1,
+            "phrases_found": 1,
+            "phrases_total": 3,
+            "homonym_cited": 0
+          },
+          "unsupported": {
+            "n": 4,
+            "refused": 4,
+            "homonym_cited": 0
+          }
+        },
+        "latency_p50_s": 0.161,
+        "latency_p95_s": 0.193,
+        "mean_candidates": 10,
+        "rerank_calls": 10,
+        "prerequisite_lookups": 0
+      },
+      "one_hop": {
+        "supported": 6,
+        "unsupported": 4,
+        "complete": {
+          "raw_retrieval": 6,
+          "reranked_retrieval": 6,
+          "accepted_evidence": 4
+        },
+        "page_recall": {
+          "raw_retrieval": 1.0,
+          "reranked_retrieval": 1.0,
+          "accepted_evidence": 0.667
+        },
+        "phrases": [
+          4,
+          6
+        ],
+        "false_refusals": 2,
+        "admitted_unsupported": [],
+        "homonym_cited": [],
+        "first_loss": {
+          "complete": 4,
+          "refused_supported": 2,
+          "refused_ok": 4
+        },
+        "cases": {
+          "p01": "complete",
+          "p02": "complete",
+          "p03": "complete",
+          "p04": "refused_supported",
+          "p05": "complete",
+          "p06": "refused_supported",
+          "p07": "refused_ok",
+          "p08": "refused_ok",
+          "p09": "refused_ok",
+          "p10": "refused_ok"
+        },
+        "by_category": {
+          "prerequisite_one_hop": {
+            "n": 3,
+            "raw_retrieval": 3,
+            "reranked_retrieval": 3,
+            "accepted_evidence": 3,
+            "phrases_found": 3,
+            "phrases_total": 3,
+            "homonym_cited": 0
+          },
+          "prerequisite_two_hop": {
+            "n": 3,
+            "raw_retrieval": 3,
+            "reranked_retrieval": 3,
+            "accepted_evidence": 1,
+            "phrases_found": 1,
+            "phrases_total": 3,
+            "homonym_cited": 0
+          },
+          "unsupported": {
+            "n": 4,
+            "refused": 4,
+            "homonym_cited": 0
+          }
+        },
+        "latency_p50_s": 0.243,
+        "latency_p95_s": 0.303,
+        "mean_candidates": 10,
+        "rerank_calls": 20,
+        "prerequisite_lookups": 8
+      },
+      "two_hop": {
+        "supported": 6,
+        "unsupported": 4,
+        "complete": {
+          "raw_retrieval": 6,
+          "reranked_retrieval": 6,
+          "accepted_evidence": 6
+        },
+        "page_recall": {
+          "raw_retrieval": 1.0,
+          "reranked_retrieval": 1.0,
+          "accepted_evidence": 1.0
+        },
+        "phrases": [
+          6,
+          6
+        ],
+        "false_refusals": 0,
+        "admitted_unsupported": [],
+        "homonym_cited": [],
+        "first_loss": {
+          "complete": 6,
+          "refused_ok": 4
+        },
+        "cases": {
+          "p01": "complete",
+          "p02": "complete",
+          "p03": "complete",
+          "p04": "complete",
+          "p05": "complete",
+          "p06": "complete",
+          "p07": "refused_ok",
+          "p08": "refused_ok",
+          "p09": "refused_ok",
+          "p10": "refused_ok"
+        },
+        "by_category": {
+          "prerequisite_one_hop": {
+            "n": 3,
+            "raw_retrieval": 3,
+            "reranked_retrieval": 3,
+            "accepted_evidence": 3,
+            "phrases_found": 3,
+            "phrases_total": 3,
+            "homonym_cited": 0
+          },
+          "prerequisite_two_hop": {
+            "n": 3,
+            "raw_retrieval": 3,
+            "reranked_retrieval": 3,
+            "accepted_evidence": 3,
+            "phrases_found": 3,
+            "phrases_total": 3,
+            "homonym_cited": 0
+          },
+          "unsupported": {
+            "n": 4,
+            "refused": 4,
+            "homonym_cited": 0
+          }
+        },
+        "latency_p50_s": 0.224,
+        "latency_p95_s": 0.304,
+        "mean_candidates": 10,
+        "rerank_calls": 25,
+        "prerequisite_lookups": 8
+      }
+    }
+  },
+  {
+    "fixture": "hold-prereq-after6",
+    "dataset": "Frozen corpus held-out prerequisite questions v1",
+    "graph_source": "Authored reference graph (reference_edges in the course fixture). Controls extraction quality; does not measure LLM extraction.",
+    "git_head": "7440130cec67025e250edcd0371fed5a85f7712f",
+    "dataset_sha256": "f54ef2df2c0fc402080101b3cf1b4696518b15e676f717f69de3124520703f4f",
+    "modes": {
+      "vector_only": {
+        "supported": 6,
+        "unsupported": 4,
+        "complete": {
+          "raw_retrieval": 5,
+          "reranked_retrieval": 6,
+          "accepted_evidence": 2
+        },
+        "page_recall": {
+          "raw_retrieval": 0.833,
+          "reranked_retrieval": 1.0,
+          "accepted_evidence": 0.333
+        },
+        "phrases": [
+          2,
+          6
+        ],
+        "false_refusals": 4,
+        "admitted_unsupported": [],
+        "homonym_cited": [],
+        "first_loss": {
+          "refused_supported": 4,
+          "complete": 2,
+          "refused_ok": 4
+        },
+        "cases": {
+          "p01": "refused_supported",
+          "p02": "complete",
+          "p03": "refused_supported",
+          "p04": "refused_supported",
+          "p05": "complete",
+          "p06": "refused_supported",
+          "p07": "refused_ok",
+          "p08": "refused_ok",
+          "p09": "refused_ok",
+          "p10": "refused_ok"
+        },
+        "by_category": {
+          "prerequisite_one_hop": {
+            "n": 3,
+            "raw_retrieval": 2,
+            "reranked_retrieval": 3,
+            "accepted_evidence": 1,
+            "phrases_found": 1,
+            "phrases_total": 3,
+            "homonym_cited": 0
+          },
+          "prerequisite_two_hop": {
+            "n": 3,
+            "raw_retrieval": 3,
+            "reranked_retrieval": 3,
+            "accepted_evidence": 1,
+            "phrases_found": 1,
+            "phrases_total": 3,
+            "homonym_cited": 0
+          },
+          "unsupported": {
+            "n": 4,
+            "refused": 4,
+            "homonym_cited": 0
+          }
+        },
+        "latency_p50_s": 0.169,
+        "latency_p95_s": 0.253,
+        "mean_candidates": 10,
+        "rerank_calls": 10,
+        "prerequisite_lookups": 0
+      },
+      "one_hop": {
+        "supported": 6,
+        "unsupported": 4,
+        "complete": {
+          "raw_retrieval": 6,
+          "reranked_retrieval": 6,
+          "accepted_evidence": 4
+        },
+        "page_recall": {
+          "raw_retrieval": 1.0,
+          "reranked_retrieval": 1.0,
+          "accepted_evidence": 0.667
+        },
+        "phrases": [
+          4,
+          6
+        ],
+        "false_refusals": 2,
+        "admitted_unsupported": [],
+        "homonym_cited": [],
+        "first_loss": {
+          "complete": 4,
+          "refused_supported": 2,
+          "refused_ok": 4
+        },
+        "cases": {
+          "p01": "complete",
+          "p02": "complete",
+          "p03": "complete",
+          "p04": "refused_supported",
+          "p05": "complete",
+          "p06": "refused_supported",
+          "p07": "refused_ok",
+          "p08": "refused_ok",
+          "p09": "refused_ok",
+          "p10": "refused_ok"
+        },
+        "by_category": {
+          "prerequisite_one_hop": {
+            "n": 3,
+            "raw_retrieval": 3,
+            "reranked_retrieval": 3,
+            "accepted_evidence": 3,
+            "phrases_found": 3,
+            "phrases_total": 3,
+            "homonym_cited": 0
+          },
+          "prerequisite_two_hop": {
+            "n": 3,
+            "raw_retrieval": 3,
+            "reranked_retrieval": 3,
+            "accepted_evidence": 1,
+            "phrases_found": 1,
+            "phrases_total": 3,
+            "homonym_cited": 0
+          },
+          "unsupported": {
+            "n": 4,
+            "refused": 4,
+            "homonym_cited": 0
+          }
+        },
+        "latency_p50_s": 0.213,
+        "latency_p95_s": 0.301,
+        "mean_candidates": 10,
+        "rerank_calls": 19,
+        "prerequisite_lookups": 8
+      },
+      "two_hop": {
+        "supported": 6,
+        "unsupported": 4,
+        "complete": {
+          "raw_retrieval": 6,
+          "reranked_retrieval": 6,
+          "accepted_evidence": 6
+        },
+        "page_recall": {
+          "raw_retrieval": 1.0,
+          "reranked_retrieval": 1.0,
+          "accepted_evidence": 1.0
+        },
+        "phrases": [
+          6,
+          6
+        ],
+        "false_refusals": 0,
+        "admitted_unsupported": [],
+        "homonym_cited": [],
+        "first_loss": {
+          "complete": 6,
+          "refused_ok": 4
+        },
+        "cases": {
+          "p01": "complete",
+          "p02": "complete",
+          "p03": "complete",
+          "p04": "complete",
+          "p05": "complete",
+          "p06": "complete",
+          "p07": "refused_ok",
+          "p08": "refused_ok",
+          "p09": "refused_ok",
+          "p10": "refused_ok"
+        },
+        "by_category": {
+          "prerequisite_one_hop": {
+            "n": 3,
+            "raw_retrieval": 3,
+            "reranked_retrieval": 3,
+            "accepted_evidence": 3,
+            "phrases_found": 3,
+            "phrases_total": 3,
+            "homonym_cited": 0
+          },
+          "prerequisite_two_hop": {
+            "n": 3,
+            "raw_retrieval": 3,
+            "reranked_retrieval": 3,
+            "accepted_evidence": 3,
+            "phrases_found": 3,
+            "phrases_total": 3,
+            "homonym_cited": 0
+          },
+          "unsupported": {
+            "n": 4,
+            "refused": 4,
+            "homonym_cited": 0
+          }
+        },
+        "latency_p50_s": 0.246,
+        "latency_p95_s": 0.337,
+        "mean_candidates": 10,
+        "rerank_calls": 24,
+        "prerequisite_lookups": 8
+      }
+    }
+  }
+]
