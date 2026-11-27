@@ -252,7 +252,7 @@ class ScalingAsyncTests(unittest.IsolatedAsyncioTestCase):
              patch.object(main.neo4j_driver, "verify_connectivity", AsyncMock()), \
              patch.object(main.storage_service, "check_ready"), \
              patch.object(presence, "active_worker_count", AsyncMock(return_value=0)):
-            ready = await main.readiness_check()
+            _, ready = await main._compute_readiness()
         self.assertTrue(ready["graph_available"])
         self.assertFalse(ready["ingestion_available"])
         self.assertEqual(ready["degraded_services"], ["ingestion_worker"])

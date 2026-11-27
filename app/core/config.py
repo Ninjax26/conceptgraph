@@ -62,6 +62,17 @@ class Settings(BaseSettings):
         ge=1,
         alias="RATE_LIMIT_LOGIN_PER_MINUTE",
     )
+    rate_limit_login_global_per_minute: int = Field(
+        default=60,
+        ge=1,
+        alias="RATE_LIMIT_LOGIN_GLOBAL_PER_MINUTE",
+    )
+    # Unauthenticated endpoints: health/readiness probes and the public sample.
+    rate_limit_probe_per_minute: int = Field(default=60, ge=1, alias="RATE_LIMIT_PROBE_PER_MINUTE")
+    rate_limit_public_per_minute: int = Field(default=60, ge=1, alias="RATE_LIMIT_PUBLIC_PER_MINUTE")
+    rate_limit_public_global_per_minute: int = Field(default=1_200, ge=1, alias="RATE_LIMIT_PUBLIC_GLOBAL_PER_MINUTE")
+    readiness_cache_seconds: float = Field(default=10.0, ge=0, le=300, alias="READINESS_CACHE_SECONDS")
+    public_sample_cache_seconds: float = Field(default=60.0, ge=0, le=3_600, alias="PUBLIC_SAMPLE_CACHE_SECONDS")
     # Header set by a trusted edge proxy that carries the real client IP, such as
     # Cloudflare's CF-Connecting-IP on Render. Leave empty when the API is reached
     # directly: any client can forge such a header, so it is read only when the

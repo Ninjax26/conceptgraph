@@ -30,6 +30,14 @@ async def create_session(
             detail="Too many access attempts. Please wait before trying again.",
             headers={"Retry-After": str(rate.retry_after)},
         )
+    # Bounds guessing spread across many addresses; existing sessions are unaffected.
+    overall = await rate_limit_service.check("login:global", settings.rate_limit_login_global_per_minute)
+    if not overall.allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many access attempts. Please wait before trying again.",
+            headers={"Retry-After": str(overall.retry_after)},
+        )
     if not demo_access_service.verify_access_token(payload.access_code):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

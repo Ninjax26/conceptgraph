@@ -109,6 +109,18 @@ services:
         value: "30"
       - key: RATE_LIMIT_LOGIN_PER_MINUTE
         value: "10"
+      - key: RATE_LIMIT_LOGIN_GLOBAL_PER_MINUTE
+        value: "60"
+      - key: RATE_LIMIT_PROBE_PER_MINUTE
+        value: "60"
+      - key: RATE_LIMIT_PUBLIC_PER_MINUTE
+        value: "60"
+      - key: RATE_LIMIT_PUBLIC_GLOBAL_PER_MINUTE
+        value: "1200"
+      - key: READINESS_CACHE_SECONDS
+        value: "10"
+      - key: PUBLIC_SAMPLE_CACHE_SECONDS
+        value: "60"
       - key: CLIENT_IP_HEADER
         value: CF-Connecting-IP
       - key: PROCESSING_CONCURRENCY

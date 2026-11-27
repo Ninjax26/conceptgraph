@@ -144,13 +144,14 @@ class RetrievalModesTests(unittest.IsolatedAsyncioTestCase):
              patch.object(main.qdrant_client, "get_collections", return_value=[]), \
              patch.object(main.storage_service, "check_ready"), \
              patch.object(main, "processing_coordinator", SimpleNamespace(started=True, queue_depth=0)):
-            ready = await main.readiness_check()
+            code, ready = await main._compute_readiness()
+            self.assertEqual(code, 200)
             self.assertEqual(ready["status"], "ready")
             self.assertEqual(ready["degraded_services"], ["neo4j"])
             with patch.object(main.qdrant_client, "get_collections", side_effect=RuntimeError("offline")):
-                with self.assertRaises(HTTPException) as error:
-                    await main.readiness_check()
-                self.assertEqual(error.exception.status_code, 503)
+                code, body = await main._compute_readiness()
+                self.assertEqual(code, 503)
+                self.assertIn("qdrant", body["detail"])
 
 
 class EvaluationIntegrityTests(unittest.TestCase):

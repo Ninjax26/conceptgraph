@@ -116,3 +116,26 @@ def _request_credential(request: Request) -> str | None:
     if demo_access_service.verify_cookie(cookie):
         return cookie
     return None
+
+
+async def enforce_public_limit(request: Request, scope: str, limit: int, *, global_limit: int | None = None) -> dict[str, str]:
+    """Per-client (and optional installation-wide) limit for unauthenticated endpoints.
+
+    The global ceiling bounds what many addresses together can spend; it is
+    checked after the per-client limit so one noisy client cannot use it up.
+    Returns rate-limit headers; raises 429 when either limit is exceeded.
+    """
+    from fastapi import HTTPException
+
+    fingerprint = demo_access_service.fingerprint(client_ip(request))
+    result = await rate_limit_service.check(f"{scope}:{fingerprint}", limit)
+    headers = {"X-RateLimit-Limit": str(result.limit), "X-RateLimit-Remaining": str(result.remaining)}
+    if not result.allowed:
+        raise HTTPException(status_code=429, detail="Request limit reached. Please try again shortly.",
+                            headers={**headers, "Retry-After": str(result.retry_after)})
+    if global_limit is not None:
+        overall = await rate_limit_service.check(f"{scope}:global", global_limit)
+        if not overall.allowed:
+            raise HTTPException(status_code=429, detail="This service is busy. Please try again shortly.",
+                                headers={**headers, "Retry-After": str(overall.retry_after)})
+    return headers

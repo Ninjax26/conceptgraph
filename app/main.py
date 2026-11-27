@@ -3,7 +3,8 @@ import os
 from contextlib import asynccontextmanager
 from collections.abc import AsyncGenerator
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.endpoints.extraction_review import router as extraction_review_router
@@ -16,7 +17,8 @@ from app.core.database import close_database_connections, initialize_database_sc
 from app.core.database import neo4j_driver, postgres_engine, qdrant_client
 from app.core.config import settings
 from app.core.processing_coordinator import processing_coordinator
-from app.core.security import DemoProtectionMiddleware
+from app.core.probe_cache import SingleFlightCache
+from app.core.security import DemoProtectionMiddleware, enforce_public_limit
 from app.services.security_service import rate_limit_service
 from app.services.document_processing_service import document_processing_service
 from app.services.demo_retention_service import demo_retention_service
@@ -76,14 +78,29 @@ app.include_router(revisions_router)
 app.include_router(extraction_review_router)
 
 
-@app.get("/api/v1/health", tags=["system"])
-async def health_check() -> dict[str, str]:
+# Probes are public; cache their dependency checks so a flood costs one check per TTL.
+probe_cache = SingleFlightCache(max_entries=4)
+
+
+def _probe_response(result: tuple[int, dict], headers: dict[str, str]) -> JSONResponse:
+    status_code, body = result
+    return JSONResponse(status_code=status_code, content=body, headers={**headers, "Cache-Control": "no-store"})
+
+
+async def _compute_health() -> tuple[int, dict]:
     try:
         async with postgres_engine.connect() as connection:
             await connection.execute(text("SELECT 1"))
-    except Exception as exc:
-        raise HTTPException(status_code=503, detail="Database is unavailable.") from exc
-    return {"status": "healthy"}
+    except Exception:
+        return 503, {"detail": "Database is unavailable."}
+    return 200, {"status": "healthy"}
+
+
+@app.get("/api/v1/health", tags=["system"])
+async def health_check(request: Request) -> JSONResponse:
+    headers = await enforce_public_limit(request, "probe", settings.rate_limit_probe_per_minute)
+    result = await probe_cache.get("health", settings.readiness_cache_seconds, _compute_health)
+    return _probe_response(result, headers)
 
 
 @app.get("/api/v1/providers/status", tags=["system"])
@@ -119,7 +136,13 @@ async def provider_status() -> dict:
 
 
 @app.get("/api/v1/ready", tags=["system"])
-async def readiness_check() -> dict:
+async def readiness_check(request: Request) -> JSONResponse:
+    headers = await enforce_public_limit(request, "probe", settings.rate_limit_probe_per_minute)
+    result = await probe_cache.get("ready", settings.readiness_cache_seconds, _compute_readiness)
+    return _probe_response(result, headers)
+
+
+async def _compute_readiness() -> tuple[int, dict]:
     unavailable: list[str] = []
     degraded: list[str] = []
     try:
@@ -151,11 +174,8 @@ async def readiness_check() -> dict:
     elif not processing_coordinator.started:
         unavailable.append("processing_coordinator")
     if unavailable:
-        raise HTTPException(
-            status_code=503,
-            detail="Required services are unavailable: " + ", ".join(unavailable),
-        )
-    return {
+        return 503, {"detail": "Required services are unavailable: " + ", ".join(unavailable)}
+    return 200, {
         "status": "ready",
         "revision": os.getenv("RENDER_GIT_COMMIT", "local"),
         "processing_queue_depth": processing_coordinator.queue_depth,

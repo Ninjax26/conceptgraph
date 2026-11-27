@@ -10,12 +10,12 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.endpoints.ingest import build_pdf_response
-from app.core.client_ip import client_ip
 from app.core.config import settings
 from app.core.database import get_postgres_session
 from app.services.course_service import CourseNotFoundError, CourseNotReadyError, CourseService
 from app.services.rag_service import RetrievalService
-from app.services.security_service import demo_access_service, rate_limit_service
+from app.core.probe_cache import SingleFlightCache
+from app.core.security import enforce_public_limit
 from app.services.storage_service import ObjectNotFoundError, ObjectStorageError, storage_service
 
 router = APIRouter(prefix="/api/v1/public", tags=["public-demo"])
@@ -42,20 +42,23 @@ def get_public_retrieval_service() -> RetrievalService:
     return RetrievalService()
 
 
+# Public sample data changes only when the sample course is reprocessed; cache it
+# briefly so unauthenticated traffic cannot turn into one database, graph or
+# storage read per request.
+public_cache = SingleFlightCache(max_entries=16)
+
+
 async def _apply_public_rate_limit(request: Request, response: Response) -> None:
-    fingerprint = demo_access_service.fingerprint(client_ip(request))
-    result = await rate_limit_service.check(
-        f"public-sample:{fingerprint}",
-        settings.rate_limit_requests_per_minute,
-    )
-    response.headers["X-RateLimit-Limit"] = str(result.limit)
-    response.headers["X-RateLimit-Remaining"] = str(result.remaining)
-    if not result.allowed:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="Public sample request limit reached. Please try again shortly.",
-            headers={"Retry-After": str(result.retry_after)},
+    try:
+        headers = await enforce_public_limit(
+            request, "public-sample", settings.rate_limit_public_per_minute,
+            global_limit=settings.rate_limit_public_global_per_minute,
         )
+    except HTTPException as exc:
+        if exc.status_code == status.HTTP_429_TOO_MANY_REQUESTS and "busy" not in str(exc.detail):
+            exc.detail = "Public sample request limit reached. Please try again shortly."
+        raise
+    response.headers.update(headers)
 
 
 async def _get_sample_context(db: AsyncSession):
@@ -84,6 +87,13 @@ async def get_public_sample(
     retrieval_service: RetrievalService = Depends(get_public_retrieval_service),
 ) -> PublicSampleResponse:
     await _apply_public_rate_limit(request, response)
+    return await public_cache.get(
+        f"sample:{settings.public_sample_course_id}", settings.public_sample_cache_seconds,
+        lambda: _build_public_sample(db, retrieval_service),
+    )
+
+
+async def _build_public_sample(db: AsyncSession, retrieval_service: RetrievalService) -> PublicSampleResponse:
     context = await _get_sample_context(db)
     try:
         graph = await retrieval_service.fetch_course_graph(context)
@@ -122,15 +132,9 @@ async def preview_public_sample_upload(
     db: AsyncSession = Depends(get_postgres_session),
 ) -> Response:
     await _apply_public_rate_limit(request, response)
-    context = await _get_sample_context(db)
-    document = next(
-        (item for item in context.documents if item.upload_id == upload_id),
-        None,
-    )
-    if document is None:
-        raise HTTPException(status_code=404, detail="Sample document not found.")
     try:
-        content = await asyncio.to_thread(storage_service.get_bytes, document.storage_key)
+        filename, content = await public_cache.get(
+            f"pdf:{upload_id}", settings.public_sample_cache_seconds, lambda: _load_sample_pdf(db, upload_id))
     except ObjectNotFoundError as exc:
         raise HTTPException(status_code=404, detail="Sample PDF is no longer available.") from exc
     except ObjectStorageError as exc:
@@ -138,7 +142,7 @@ async def preview_public_sample_upload(
             status_code=503,
             detail="Sample PDF storage is temporarily unavailable.",
         ) from exc
-    pdf_response = build_pdf_response(content, document.original_filename, range_header)
+    pdf_response = build_pdf_response(content, filename, range_header)
     pdf_response.headers.update(
         {
             "X-RateLimit-Limit": response.headers["X-RateLimit-Limit"],
@@ -146,3 +150,12 @@ async def preview_public_sample_upload(
         }
     )
     return pdf_response
+
+
+async def _load_sample_pdf(db: AsyncSession, upload_id: str) -> tuple[str, bytes]:
+    context = await _get_sample_context(db)
+    document = next((item for item in context.documents if item.upload_id == upload_id), None)
+    if document is None:
+        raise HTTPException(status_code=404, detail="Sample document not found.")
+    content = await asyncio.to_thread(storage_service.get_bytes, document.storage_key)
+    return document.original_filename, content
