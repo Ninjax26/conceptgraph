@@ -50,47 +50,47 @@ export default function ExtractionReview({ uploadId, initialPage = 1, onQueued }
     } finally { setBusy(false); }
   }
 
-  return <div className="mt-2 text-xs text-slate-700">
-    <button type="button" className="min-h-8 underline" aria-expanded={open} disabled={busy}
+  return <div className="text-[13px] text-ink">
+    <button type="button" className="btn-ghost btn-sm -ml-2" aria-expanded={open} disabled={busy}
       onClick={() => setOpen(!open)}>{open ? "Close extraction review" : "Review extracted text"}</button>
-    {open && <div className="space-y-3 rounded border border-slate-200 p-3">
-      {message && <p role="status">{message} <button className="underline" disabled={busy}
+    {open && <div className="mt-2 space-y-3 rounded-lg border border-line bg-surface p-3">
+      {message && <p role="status">{message} <button type="button" className="font-medium text-accent hover:underline" disabled={busy}
         onClick={() => setRefresh(refresh + 1)}>Reload page</button></p>}
       {!review && !message && <p role="status">Loading original page and text…</p>}
       {review && <>
         <div className="flex items-center gap-3">
-          <button type="button" disabled={busy || page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
-          <span>Page {page} of {review.page_count}</span>
-          <button type="button" disabled={busy || page >= review.page_count} onClick={() => setPage(page + 1)}>Next</button>
+          <button type="button" className="btn-secondary btn-sm" disabled={busy || page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
+          <span className="tabular text-meta text-ink-muted">Page {page} of {review.page_count}</span>
+          <button type="button" className="btn-secondary btn-sm" disabled={busy || page >= review.page_count} onClick={() => setPage(page + 1)}>Next</button>
         </div>
         <div className="grid gap-3 md:grid-cols-2">
           <div>
             <div className="relative">
-              <img src={review.image} alt={"Original PDF page " + page} className="block w-full border" />
-              {highlight && <span aria-hidden="true" className="pointer-events-none absolute border-2 border-amber-600 bg-amber-300/30"
+              <img src={review.image} alt={"Original PDF page " + page} className="block w-full rounded-md border border-line" />
+              {highlight && <span aria-hidden="true" className="pointer-events-none absolute rounded-sm border-2 border-accent bg-highlight/50"
                 style={{ left: highlight.bbox[0]/review.width*100 + "%", top: highlight.bbox[1]/review.height*100 + "%",
                   width: (highlight.bbox[2]-highlight.bbox[0])/review.width*100 + "%",
                   height: (highlight.bbox[3]-highlight.bbox[1])/review.height*100 + "%" }} />}
             </div>
-            {review.blocks.length > 0 && <details><summary className="cursor-pointer">Locate extracted lines</summary>
+            {review.blocks.length > 0 && <details className="mt-2"><summary className="cursor-pointer text-meta font-medium text-ink-secondary">Locate extracted lines</summary>
               <ol className="max-h-40 overflow-auto">{review.blocks.map(block =>
-                <li key={block.order}><button type="button" className="text-left underline" onClick={() => setHighlight(block)}>
+                <li key={block.order}><button type="button" className="text-left text-[12.5px] text-ink-secondary hover:text-accent hover:underline" onClick={() => setHighlight(block)}>
                   {block.order}. {block.text}</button></li>)}</ol></details>}
           </div>
           <div className="space-y-2">
-            {review.warnings.length > 0 && <p className="text-amber-800">{review.warnings.map(w => w.replace(/_/g, " ")).join(", ")}</p>}
+            {review.warnings.length > 0 && <p className="text-warning">{review.warnings.map(w => w.replace(/_/g, " ")).join(", ")}</p>}
             {review.uncertain_text && <details open><summary>Unconfirmed OCR text</summary>
-              <pre className="max-h-40 overflow-auto whitespace-pre-wrap">{review.uncertain_text}</pre></details>}
-            <label className="block">Page transcription
-              <textarea className="mt-1 w-full rounded border p-2" rows={10} value={text}
+              <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded-md bg-surface-muted p-2 font-mono text-[12px]">{review.uncertain_text}</pre></details>}
+            <label className="label block">Page transcription
+              <textarea className="field mt-1 py-2 font-mono text-[12.5px] leading-5" rows={10} value={text}
                 maxLength={60000} disabled={busy || !review.can_correct} onChange={event => setText(event.target.value)} /></label>
             {review.reviewed_chunks.length > 0 && <details><summary>Inspect reviewed chunks ({review.reviewed_chunks.length})</summary>
               {review.reviewed_chunks.map(chunk => <p key={chunk.id} className="my-1 whitespace-pre-wrap">{chunk.text}</p>)}</details>}
-            {review.can_correct && <><p>{review.publication_enabled
+            {review.can_correct && <><p className="text-meta text-ink-muted">{review.publication_enabled
               ? "Saving reindexes this upload and can use the configured provider quota."
               : "Saving rebuilds this page’s review chunks. Search continues using the indexed transcription."}</p>
               <button type="button" disabled={busy || !text.trim() || text.trim() === (review.corrected_text ?? review.extracted_text).trim()}
-                className="rounded border px-3 py-2 disabled:opacity-50" onClick={save}>
+                className="btn-primary btn-sm" onClick={save}>
                 {busy ? "Saving…" : review.publication_enabled ? "Save correction and reindex" : "Save page correction"}</button></>}
           </div>
         </div>

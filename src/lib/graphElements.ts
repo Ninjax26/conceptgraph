@@ -106,6 +106,7 @@ export function buildGraphElements(graphContext: GraphContextItem[]): GraphEleme
         target,
         label: relationType,
         relationType,
+        documentName: relationship.document_name,
         retrievalHop: strongestHop === 1 || strongestHop === 2
           ? strongestHop
           : undefined,

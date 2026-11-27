@@ -1,65 +1,85 @@
-import { useEffect, useRef } from "react";
-import { X, ExternalLink } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ExternalLink, FileText, RotateCw, X } from "lucide-react";
+
+import { Spinner } from "@/components/ui/primitives";
 
 interface PdfPreviewModalProps {
   isOpen: boolean;
   onClose: () => void;
   previewUrl: string;
   title: string;
+  /** Optional cited passage shown beside the page for comparison. */
+  excerpt?: string;
 }
 
-export default function PdfPreviewModal({
-  isOpen,
-  onClose,
-  previewUrl,
-  title,
-}: PdfPreviewModalProps): JSX.Element | null {
+/**
+ * Page-level source viewer. Uses the existing permitted preview URL; no
+ * third-party viewer or public proxy. Precise passage coordinates are not
+ * available, so the cited excerpt is shown alongside the page instead.
+ */
+export default function PdfPreviewModal({ isOpen, onClose, previewUrl, title, excerpt }: PdfPreviewModalProps): JSX.Element | null {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (!dialog || !isOpen) return;
-    dialog.showModal();
-    return () => dialog.close();
-  }, [isOpen]);
+    if (!dialog || !isOpen) return undefined;
+    const previous = document.activeElement as HTMLElement | null;
+    setLoaded(false);
+    if (!dialog.open) dialog.showModal();
+    return () => {
+      if (dialog.open) dialog.close();
+      previous?.focus?.();
+    };
+  }, [isOpen, previewUrl]);
+
   if (!isOpen) return null;
+  const page = /#page=(\d+)/.exec(previewUrl)?.[1];
 
   return (
-    <dialog ref={dialogRef} aria-label={title} onCancel={(event) => { event.preventDefault(); onClose(); }}
-      className="m-auto w-[calc(100%-1rem)] max-w-6xl overflow-visible rounded-md bg-transparent p-0 backdrop:bg-slate-950/70 backdrop:backdrop-blur-sm">
-      <div className="flex h-[85vh] w-full max-w-6xl flex-col overflow-hidden rounded-md border border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-[#0B0B0F]">
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 dark:border-white/10">
-          <div className="min-w-0 flex-1 basis-40">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              PDF Preview
-            </p>
-            <h2 className="truncate text-sm font-semibold text-slate-900 dark:text-white">
-              {title}
-            </h2>
+    <dialog
+      ref={dialogRef}
+      aria-label={`Source viewer: ${title}`}
+      onCancel={(event) => { event.preventDefault(); onClose(); }}
+      onClick={(event) => { if (event.target === dialogRef.current) onClose(); }}
+      className="m-auto h-[min(92dvh,1000px)] w-[calc(100%-1rem)] max-w-6xl overflow-visible rounded-xl bg-transparent p-0 text-ink backdrop:bg-[rgb(12_12_14/0.55)] backdrop:backdrop-blur-[2px]"
+    >
+      <div className="rise-in flex h-full w-full flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-overlay">
+        <header className="flex shrink-0 flex-wrap items-center gap-3 border-b border-line px-4 py-2.5">
+          <FileText className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
+          <div className="min-w-0 flex-1">
+            <p className="eyebrow">Source viewer{page ? ` · page ${page}` : ""}</p>
+            <h2 className="truncate text-sm font-semibold">{title}</h2>
           </div>
-          <div className="flex items-center gap-2">
-            <a
-              className="inline-flex items-center gap-2 rounded-md border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5"
-              href={previewUrl}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <ExternalLink className="h-4 w-4" />
-              Open in new tab
-            </a>
-            <button
-              onClick={onClose}
-              className="grid h-9 w-9 place-items-center rounded-md border border-slate-200 text-slate-500 transition hover:bg-slate-50 hover:text-slate-900 dark:border-white/10 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-white"
-              aria-label="Close preview"
-            >
-              <X className="h-4 w-4" />
-            </button>
+          <button type="button" className="icon-btn tooltip" data-tip="Reload" aria-label="Reload document" onClick={() => { setLoaded(false); setAttempt((value) => value + 1); }}>
+            <RotateCw className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <a className="btn-secondary btn-sm" href={previewUrl} target="_blank" rel="noreferrer">
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /> New tab
+          </a>
+          <button type="button" onClick={onClose} className="icon-btn" aria-label="Close source viewer">
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </header>
+        <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+          {excerpt ? (
+            <aside className="max-h-40 shrink-0 overflow-y-auto border-b border-line bg-surface-muted/50 p-4 md:max-h-none md:w-72 md:border-b-0 md:border-r">
+              <p className="eyebrow">Cited passage</p>
+              <p className="mt-2 text-[13.5px] leading-6"><span className="evidence-mark">{excerpt}</span></p>
+              <p className="mt-3 text-meta text-ink-muted">Exact positions on the page aren't available. Compare this passage with the page shown.</p>
+            </aside>
+          ) : null}
+          <div className="relative min-h-0 flex-1 bg-surface-muted">
+            {!loaded ? (
+              <div className="absolute inset-0 grid place-items-center text-sm text-ink-muted"><Spinner label="Loading page…" /></div>
+            ) : null}
+            <iframe key={attempt} className="relative h-full w-full" src={previewUrl} title={title} onLoad={() => setLoaded(true)} />
           </div>
         </div>
-        <iframe
-          className="min-h-0 w-full flex-1 bg-slate-100 dark:bg-black"
-          src={previewUrl}
-          title={title}
-        />
+        <p className="shrink-0 border-t border-line px-4 py-1.5 text-[11px] text-ink-muted">
+          If the page doesn't appear, your session may have expired or the document was removed. Use Reload or open it in a new tab.
+        </p>
       </div>
     </dialog>
   );

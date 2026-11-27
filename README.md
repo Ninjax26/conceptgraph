@@ -4,7 +4,7 @@
 
 [Live app](https://conceptgraph-frontend.onrender.com/) · [No-login preview](https://conceptgraph-frontend.onrender.com/sample) · [API readiness](https://conceptgraph-api.onrender.com/api/v1/ready) · [CI](https://github.com/Ninjax26/conceptgraph-portfolio/actions/workflows/ci.yml) · [Docs](docs/README.md)
 
-![ConceptGraph dashboard showing the course workspace and concept graph](public/dashboard-preview.jpeg)
+![ConceptGraph prepared sample: a cited answer, its evidence passages and the concept map with TLS selected](public/dashboard-preview.jpeg)
 
 > **Scope:** a deployed portfolio demo, not multi-tenant SaaS. The [preview](https://conceptgraph-frontend.onrender.com/sample) works without login or AI quota. Live uploads need a reviewer code, and reviewers share one workspace. The free-tier API can take ~30 s to wake.
 
@@ -64,5 +64,7 @@ Tests: `python -m unittest discover -s tests` and `npm run test:frontend && npm 
 Reviewers share data and one access code. Rate limits and provider metrics are per-process and reset on restart. OCR does not handle tables, diagrams, handwriting or equations well. Concept-name matching cannot merge synonyms or tell homonyms apart. All evaluation sets are small and authored by the developer. Next steps: an independently labelled multi-subject benchmark and graph-quality checks on real course material.
 
 ---
+
+Interface design: [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md).
 
 Developed in the [conceptgraph-portfolio repository](https://github.com/Ninjax26/conceptgraph-portfolio), based on the [original ConceptGraph project](https://github.com/Ninjax26/conceptgraph).

@@ -7,6 +7,7 @@
 | [Architecture](ARCHITECTURE.md) | Components, document lifecycle, query path, repository guide |
 | [Evaluation](EVALUATION.md) | Every measurement, with methodology and misses |
 | [Operations](OPERATIONS.md) | Security boundaries, local setup, deployment, scaling profile, verification |
+| [Design system](DESIGN_SYSTEM.md) | Visual identity, tokens, components, graph and motion rules |
 | [Engineering handbook](../ENGINEERING_HANDBOOK.md) | Runtime invariants and how to change the system safely |
 | [Implementation ledger](IMPLEMENTATION_PROGRESS.md) | What shipped, what was verified, and the roadmap |
 

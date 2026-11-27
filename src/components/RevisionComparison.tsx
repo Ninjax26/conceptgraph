@@ -12,13 +12,13 @@ type Result = {
   pending: { earlier: Section; suggested: string | null }[];
   candidates: Section[]; earlier_review_pages: number[]; later_review_pages: number[];
 };
-const control = "max-w-full rounded border border-slate-300 bg-white px-2 py-1.5 text-sm dark:border-white/20 dark:bg-slate-900";
-const action = "rounded border border-indigo-300 px-3 py-1.5 text-sm font-semibold text-indigo-700 disabled:opacity-50 dark:text-indigo-300";
+const control = "field h-9 max-w-full text-[13px]";
+const action = "btn-primary btn-sm";
 const docLabel = (doc: DocumentInfo) => `${doc.filename} · ${new Date(doc.created_at).toLocaleDateString()} · ${doc.id.slice(0, 8)}`;
 const sectionLabel = (section: Section) => `${section.heading || "Untitled section"} · p. ${section.page} · § ${section.id}`;
 
 function SourcePage({ doc, page }: { doc: DocumentInfo; page: number }) {
-  return <a className="break-all text-indigo-700 underline dark:text-indigo-300" target="_blank" rel="noreferrer"
+  return <a className="break-all font-medium text-accent underline-offset-2 hover:underline" target="_blank" rel="noreferrer"
     href={`${API_BASE_URL}/ingest/uploads/${encodeURIComponent(doc.id)}/preview#page=${page}`}>{doc.filename} · p. {page}</a>;
 }
 
@@ -27,11 +27,11 @@ function ReviewSection({ earlier, suggested, result, onSave, busy }: {
 }) {
   const [choice, setChoice] = useState("");
   const candidate = result.candidates.find(item => item.id === choice);
-  return <details className="rounded border border-amber-300 p-3">
+  return <details className="rounded-lg border border-warning/40 bg-warning-soft/30 p-3">
     <summary className="cursor-pointer font-medium">{sectionLabel(earlier)}</summary>
     <p className="mt-2"><SourcePage doc={result.earlier} page={earlier.page} /></p>
-    <pre className="my-2 max-h-48 overflow-y-auto whitespace-pre-wrap break-words text-xs">{earlier.text}</pre>
-    <label className="block">Corresponding revised section
+    <pre className="my-2 max-h-48 overflow-y-auto whitespace-pre-wrap break-words rounded-md bg-surface-muted p-2 font-mono text-[12px] leading-5">{earlier.text}</pre>
+    <label className="label block">Corresponding revised section
       <select className={`${control} mt-1 block w-full`} value={choice} onChange={e => setChoice(e.target.value)}>
         <option value="">Choose after checking the source</option>
         {result.candidates.map(item => <option key={item.id} value={item.id}>{sectionLabel(item)}{item.id === suggested ? " (closest wording)" : ""}</option>)}
@@ -39,7 +39,7 @@ function ReviewSection({ earlier, suggested, result, onSave, busy }: {
       </select>
     </label>
     {candidate && <div className="mt-2"><SourcePage doc={result.later} page={candidate.page} />
-      <pre className="my-2 max-h-48 overflow-y-auto whitespace-pre-wrap break-words text-xs">{candidate.text}</pre></div>}
+      <pre className="my-2 max-h-48 overflow-y-auto whitespace-pre-wrap break-words rounded-md bg-surface-muted p-2 font-mono text-[12px] leading-5">{candidate.text}</pre></div>}
     <button type="button" disabled={!choice || busy} className={`${action} mt-2`} onClick={() => onSave({
       earlier_section: earlier.id, later_section: choice === "removed" ? null : choice,
       version: result.version, evidence_digest: result.evidence_digest,
@@ -91,14 +91,14 @@ export default function RevisionComparison({ courseId }: { courseId: string }) {
   function selectPair(old: string, next: string) {
     setEarlier(old); setLater(next); setResult(null); setError("");
   }
-  return <details className="rounded-md border border-slate-200 bg-white p-4 text-sm dark:border-white/10 dark:bg-[#0B0B0F]"
+  return <details open className="rounded-lg border border-line bg-surface p-4 text-sm"
     onToggle={e => setOpen(e.currentTarget.open)}>
-    <summary className="cursor-pointer font-semibold">Compare document revisions</summary>
+    <summary className="cursor-pointer text-[15px] font-semibold">Compare two document versions</summary>
     {open && <div className="mt-3 space-y-3">
       {!options && !error && <p role="status">Loading course documents…</p>}
       {options && options.documents.length < 2 && <p>Two distinct ready PDFs in this course are needed for comparison.</p>}
       {options && options.documents.length >= 2 && <>
-        {options.pairs.length > 0 && <label className="block">Saved revision pairs
+        {options.pairs.length > 0 && <label className="label block">Saved revision pairs
           <select className={`${control} mt-1 block w-full`} value="" disabled={busy} onChange={e => {
             const pair = options.pairs[Number(e.target.value)];
             if (pair) selectPair(pair.earlier_id, pair.later_id);
@@ -107,7 +107,7 @@ export default function RevisionComparison({ courseId }: { courseId: string }) {
               {options.documents.find(d => d.id === pair.earlier_id)?.filename} ({pair.earlier_id.slice(0, 8)}) → {options.documents.find(d => d.id === pair.later_id)?.filename} ({pair.later_id.slice(0, 8)})
             </option>)}</select></label>}
         <div className="grid gap-3 sm:grid-cols-2">
-          {(["Earlier PDF", "Revised PDF"] as const).map((label, i) => <label key={label}>{label}
+          {(["Earlier PDF", "Revised PDF"] as const).map((label, i) => <label key={label} className="label">{label}
             <select className={`${control} mt-1 block w-full`} value={i ? later : earlier} disabled={busy}
               onChange={e => i ? selectPair(earlier, e.target.value) : selectPair(e.target.value, later)}>
               <option value="">Choose an upload</option>
@@ -117,26 +117,26 @@ export default function RevisionComparison({ courseId }: { courseId: string }) {
         <button type="button" className={action} disabled={busy || !earlier || !later || earlier === later}
           onClick={() => void compare()}>{busy ? "Comparing…" : "Compare and save pair"}</button>
       </>}
-      {error && <p role="alert" className="text-red-600">{error}</p>}
+      {error && <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-danger">{error.replace(/^API request failed:\s*/i, "")}</p>}
       {result && <div className="space-y-3" aria-live="polite">
         <h3 className="font-semibold">Changes in extracted PDF text</h3>
         <p>{Object.entries(result.counts).map(([kind, count]) => `${count} ${kind}`).join(" · ") || "No resolved text changes."}</p>
         {([["Earlier", result.earlier, result.earlier_review_pages], ["Revised", result.later, result.later_review_pages]] as const)
-          .map(([label, doc, pages]) => pages.length > 0 && <p key={label} className="rounded bg-amber-50 p-2 text-amber-900">
+          .map(([label, doc, pages]) => pages.length > 0 && <p key={label} className="rounded-md bg-warning-soft p-2.5 text-ink">
             Check the {label.toLowerCase()} PDF for image content or unreliable text. {pages.map(page =>
               <span key={page} className="mr-2 inline-block"><SourcePage doc={doc} page={page} /></span>)}</p>)}
         {result.changes.map(change => {
           const before = change.diff.find(line => line.startsWith("-"))?.slice(1);
           const after = change.diff.find(line => line.startsWith("+"))?.slice(1);
-          return <article key={`${change.earlier?.id}-${change.later?.id}`} className="space-y-1.5 rounded border border-slate-200 p-3 dark:border-white/10">
+          return <article key={`${change.earlier?.id}-${change.later?.id}`} className="space-y-1.5 rounded-lg border border-line p-3">
             <h4><strong className="capitalize">{change.kind}</strong> · {change.later?.heading || change.earlier?.heading || "Untitled section"}</h4>
             {change.earlier && <p>Earlier · <SourcePage doc={result.earlier} page={change.earlier.page} />
               {before && <q className="ml-2 break-words">{before}</q>}</p>}
             {change.later && <p>Revised · <SourcePage doc={result.later} page={change.later.page} />
               {after && <q className="ml-2 break-words">{after}</q>}</p>}
             {!!change.diff.length && <details><summary className="cursor-pointer text-xs font-semibold">Full text difference</summary>
-              <pre className="mt-1 max-h-72 overflow-auto whitespace-pre-wrap break-words bg-slate-100 p-2 text-xs dark:bg-slate-800">{change.diff.join("\n")}</pre></details>}
-            {change.basis === "reviewed" && <p className="text-xs">Alignment confirmed by a reviewer.</p>}
+              <pre className="mt-1 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-md bg-surface-muted p-2 font-mono text-[12px] leading-5">{change.diff.join("\n")}</pre></details>}
+            {change.basis === "reviewed" && <p className="badge-success w-fit">Alignment confirmed by a reviewer</p>}
           </article>;
         })}
         {result.pending.length > 0 && <><h3 className="font-semibold">Alignment review required</h3>

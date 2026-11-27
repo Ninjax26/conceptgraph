@@ -1,177 +1,198 @@
-import { FormEvent, useRef, useState } from "react";
-import { FileUp, Loader2, X } from "lucide-react";
-import { IngestResponse, uploadDocument } from "../services/api";
+import { FormEvent, useEffect, useId, useState, type DragEvent } from "react";
+import { Check, CheckCircle2, FileText, FileUp, Info, Loader2, UploadCloud, X } from "lucide-react";
+
+import { Dialog } from "@/components/ui/primitives";
+import { cleanError } from "@/lib/uploadLabels";
+import { cn } from "@/lib/utils";
+import { IngestResponse, uploadDocument, type CourseSummary } from "../services/api";
 
 interface UploadModalProps {
   isOpen: boolean;
   onClose: () => void;
   onUploaded?: (upload: IngestResponse) => void;
+  courses?: Pick<CourseSummary, "course_id" | "course_name">[];
+  defaultCourseId?: string;
+  onViewLibrary?: () => void;
 }
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
+// Stages reported by the backend after acceptance; shown as what to expect, not as progress.
+const NEXT_STEPS = [
+  "Validate and check for duplicates",
+  "Extract text by page (OCR for scanned pages)",
+  "Index passages for search",
+  "Extract and validate the concept graph",
+];
 
-export default function UploadModal({
-  isOpen,
-  onClose,
-  onUploaded,
-}: UploadModalProps): JSX.Element | null {
-  const [courseId, setCourseId] = useState("");
+function formatBytes(bytes: number): string {
+  return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+export default function UploadModal({ isOpen, onClose, onUploaded, courses = [], defaultCourseId = "", onViewLibrary }: UploadModalProps): JSX.Element | null {
+  const [courseId, setCourseId] = useState(defaultCourseId);
   const [file, setFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
-  const [message, setMessage] = useState<{ text: string; type: "success" | "error" } | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const canSubmitUpload = file !== null && courseId.trim().length > 0;
+  const [dragging, setDragging] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [accepted, setAccepted] = useState<IngestResponse | null>(null);
+  const ids = { course: useId(), file: useId(), list: useId(), help: useId() };
 
-  if (!isOpen) return null;
+  useEffect(() => {
+    if (!isOpen) return;
+    setCourseId((current) => current || defaultCourseId);
+  }, [isOpen, defaultCourseId]);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const selected = e.target.files?.[0];
-    if (selected && selected.size > MAX_FILE_BYTES) {
-      setMessage({ text: "PDF files must be 10 MB or smaller.", type: "error" });
-      setFile(null);
-    } else if (selected && selected.type === "application/pdf") {
-      setFile(selected);
-      setMessage(null);
-    } else if (selected) {
-      setMessage({ text: "Please select a valid PDF file.", type: "error" });
-      setFile(null);
-    }
+  const reset = () => { setFile(null); setError(null); setAccepted(null); setDragging(false); };
+  const close = () => { if (isUploading) return; reset(); onClose(); };
+
+  const choose = (selected: File | undefined | null) => {
+    if (!selected) return;
+    if (selected.size > MAX_FILE_BYTES) { setError("PDF files must be 10 MB or smaller."); setFile(null); return; }
+    if (selected.type !== "application/pdf") { setError("Please choose a PDF file."); setFile(null); return; }
+    setFile(selected);
+    setError(null);
   };
 
-  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    const dropped = e.dataTransfer.files?.[0];
-    if (dropped && dropped.size > MAX_FILE_BYTES) {
-      setMessage({ text: "PDF files must be 10 MB or smaller.", type: "error" });
-      setFile(null);
-    } else if (dropped && dropped.type === "application/pdf") {
-      setFile(dropped);
-      setMessage(null);
-    } else if (dropped) {
-      setMessage({ text: "Please drop a valid PDF file.", type: "error" });
-    }
+  const onDrop = (event: DragEvent<HTMLLabelElement>) => {
+    event.preventDefault();
+    setDragging(false);
+    choose(event.dataTransfer.files?.[0]);
   };
 
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!canSubmitUpload || file === null) return;
-
+  async function submit(event: FormEvent): Promise<void> {
+    event.preventDefault();
+    if (!file || !courseId.trim() || isUploading) return;
     setIsUploading(true);
-    setMessage(null);
-
+    setError(null);
     try {
-      const res = await uploadDocument(file, courseId.trim());
-      onUploaded?.(res);
-      setMessage({ text: res.message || "Background processing has started.", type: "success" });
-      setTimeout(() => {
-        onClose();
-        setFile(null);
-        setCourseId("");
-        setMessage(null);
-      }, 2000);
-    } catch (err) {
-      setMessage({
-        text: err instanceof Error ? err.message : "Failed to upload document",
-        type: "error",
-      });
+      const response = await uploadDocument(file, courseId.trim());
+      onUploaded?.(response);
+      setAccepted(response);
+    } catch (requestError) {
+      setError(requestError instanceof Error ? cleanError(requestError.message) : "Failed to upload document.");
     } finally {
       setIsUploading(false);
     }
-  };
+  }
+
+  if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-slate-900/50 p-4 backdrop-blur-sm">
-      <div className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-lg bg-white p-6 shadow-xl dark:bg-slate-800">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Upload Syllabus</h2>
-          <button
-            onClick={onClose}
-            className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-500 dark:hover:bg-slate-700"
-          >
-            <X className="h-5 w-5" />
-          </button>
+    <Dialog
+      open={isOpen}
+      onClose={close}
+      dismissible={!isUploading}
+      icon={accepted ? CheckCircle2 : UploadCloud}
+      iconTone={accepted ? "success" : "accent"}
+      title={accepted ? (accepted.duplicate ? "Already in the workspace" : "Upload accepted") : "Upload a PDF"}
+      description={accepted
+        ? accepted.duplicate
+          ? `“${accepted.original_filename}” matches an existing document, so the existing record is used.`
+          : `“${accepted.original_filename}” was added to ${accepted.course_name}. Processing continues in the background.`
+        : "Add a course document to search and map. Processing continues if you close this dialog."}
+    >
+      {accepted ? (
+        <div>
+          {!accepted.duplicate ? (
+            <ol className="space-y-2 rounded-lg border border-line bg-surface-muted/50 p-4" aria-label="What happens next">
+              {NEXT_STEPS.map((step, index) => (
+                <li key={step} className="flex items-center gap-3 text-sm text-ink-secondary">
+                  <span className={cn("grid h-5 w-5 shrink-0 place-items-center rounded-full border text-[10px] font-semibold",
+                    index === 0 ? "border-success bg-success text-white dark:text-canvas" : "border-line-control/60 text-ink-muted")}>
+                    {index === 0 ? <Check className="h-3 w-3" aria-hidden="true" /> : index + 1}
+                  </span>
+                  {step}
+                </li>
+              ))}
+            </ol>
+          ) : null}
+          <p className="mt-3 text-meta leading-5 text-ink-muted">
+            The course becomes searchable when text indexing finishes. The graph status is shown separately in the library and may finish later, partially, or not at all.
+          </p>
+          <div className="mt-5 flex flex-wrap justify-end gap-2">
+            <button type="button" className="btn-secondary" onClick={reset}>Upload another</button>
+            <button type="button" className="btn-primary" onClick={() => { reset(); onClose(); onViewLibrary?.(); }}>Track in library</button>
+          </div>
         </div>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <p className="rounded-md bg-amber-50 p-3 text-xs leading-5 text-amber-900">Uploads are shared with all reviewers. Documents added to the configured public sample course are visible to public visitors. Use non-confidential material only.</p>
+      ) : (
+        <form onSubmit={(event) => void submit(event)} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
-              Course ID
-            </label>
+            <label htmlFor={ids.course} className="label">Course</label>
             <input
+              id={ids.course}
               type="text"
               value={courseId}
-              onChange={(e) => setCourseId(e.target.value)}
-              placeholder="e.g., machine-learning-101"
-              className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 shadow-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500 dark:border-slate-600 dark:bg-slate-700 dark:text-white"
+              onChange={(event) => setCourseId(event.target.value)}
+              list={ids.list}
+              placeholder="e.g. machine-learning-101"
+              className="field mt-1.5 h-10"
+              aria-describedby={ids.help}
+              autoComplete="off"
               required
+              disabled={isUploading}
             />
+            <datalist id={ids.list}>
+              {courses.map((course) => <option key={course.course_id} value={course.course_id}>{course.course_name}</option>)}
+            </datalist>
+            <p id={ids.help} className="mt-1.5 text-meta text-ink-muted">Choose an existing course to add to it, or type a new course ID.</p>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
-              Document (PDF)
-            </label>
-            <div
-              className={`mt-1 flex justify-center rounded-md border-2 border-dashed px-6 pt-5 pb-6 ${
-                file ? "border-teal-500 bg-teal-50 dark:bg-teal-900/20" : "border-slate-300 dark:border-slate-600"
-              }`}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={handleDrop}
-              onClick={() => fileInputRef.current?.click()}
-            >
-              <div className="space-y-1 text-center cursor-pointer">
-                <FileUp className="mx-auto h-12 w-12 text-slate-400" />
-                <div className="flex text-sm text-slate-600 dark:text-slate-400">
-                  <span className="relative cursor-pointer rounded-md font-medium text-teal-600 focus-within:outline-none focus-within:ring-2 focus-within:ring-teal-500 focus-within:ring-offset-2 hover:text-teal-500">
-                    {file ? file.name : "Upload a file"}
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept=".pdf,application/pdf"
-                      className="sr-only"
-                      onChange={handleFileChange}
-                    />
-                  </span>
-                  {!file && <p className="pl-1">or drag and drop</p>}
+            <span className="label" id={`${ids.file}-label`}>Document</span>
+            {file ? (
+              <div className="mt-1.5 flex items-center gap-3 rounded-lg border border-accent/40 bg-accent-soft/50 px-3.5 py-3">
+                <FileText className="h-5 w-5 shrink-0 text-accent" aria-hidden="true" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">{file.name}</p>
+                  <p className="font-mono text-[11px] text-ink-muted">{formatBytes(file.size)} · PDF</p>
                 </div>
-                <p className="text-xs text-slate-500">PDF up to 10MB</p>
+                <button type="button" className="icon-btn h-8 w-8" aria-label={`Remove ${file.name}`} onClick={() => setFile(null)} disabled={isUploading}>
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
               </div>
-            </div>
+            ) : (
+              <label
+                htmlFor={ids.file}
+                onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={onDrop}
+                className={cn(
+                  "mt-1.5 flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed px-6 py-8 text-center transition-colors duration-150 focus-within:border-accent focus-within:bg-accent-soft/40",
+                  dragging ? "border-accent bg-accent-soft/60" : "border-line-control/50 hover:border-line-control hover:bg-surface-hover/50",
+                )}
+              >
+                <FileUp className={cn("h-7 w-7 transition-transform duration-150", dragging ? "-translate-y-0.5 text-accent" : "text-ink-muted")} aria-hidden="true" />
+                <span className="mt-3 text-sm font-medium">{dragging ? "Drop to add this PDF" : <>Drop a PDF here or <span className="text-accent underline underline-offset-2">browse</span></>}</span>
+                <span className="mt-1 text-meta text-ink-muted">PDF only · up to 10 MB</span>
+                <input
+                  id={ids.file}
+                  type="file"
+                  accept=".pdf,application/pdf"
+                  className="sr-only"
+                  aria-labelledby={`${ids.file}-label`}
+                  onChange={(event) => { choose(event.target.files?.[0]); event.target.value = ""; }}
+                  disabled={isUploading}
+                />
+              </label>
+            )}
           </div>
 
-          {message && (
-            <div
-              className={`rounded-md p-3 text-sm ${
-                message.type === "success"
-                  ? "bg-teal-50 text-teal-800 dark:bg-teal-900/30 dark:text-teal-200"
-                  : "bg-red-50 text-red-800 dark:bg-red-900/30 dark:text-red-200"
-              }`}
-            >
-              {message.text}
-            </div>
-          )}
+          {error ? <p role="alert" className="rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p> : null}
 
-          <div className="mt-5 sm:mt-6 sm:grid sm:grid-flow-row-dense sm:grid-cols-2 sm:gap-3">
-            <button
-              type="submit"
-              disabled={!canSubmitUpload || isUploading}
-              className="inline-flex w-full justify-center rounded-md border border-transparent bg-teal-600 px-4 py-2 text-base font-medium text-white shadow-sm hover:bg-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-400 sm:col-start-2 sm:text-sm"
-            >
-              {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              Upload & Process
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isUploading}
-              className="mt-3 inline-flex w-full justify-center rounded-md border border-slate-300 bg-white px-4 py-2 text-base font-medium text-slate-700 shadow-sm hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2 disabled:cursor-not-allowed dark:border-slate-600 dark:bg-slate-700 dark:text-slate-200 dark:hover:bg-slate-600 sm:col-start-1 sm:mt-0 sm:text-sm"
-            >
-              Cancel
+          <p className="flex gap-2 rounded-md bg-info-soft px-3 py-2.5 text-meta leading-5 text-info">
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            Uploads are visible to all reviewers. Documents in the configured public sample course are visible to visitors. Use non-confidential material only.
+          </p>
+
+          <div className="flex justify-end gap-2 pt-1">
+            <button type="button" onClick={close} disabled={isUploading} className="btn-secondary">Cancel</button>
+            <button type="submit" disabled={!file || !courseId.trim() || isUploading} className="btn-primary min-w-[9.5rem]">
+              {isUploading ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <UploadCloud className="h-4 w-4" aria-hidden="true" />}
+              {isUploading ? "Uploading…" : "Upload and process"}
             </button>
           </div>
         </form>
-      </div>
-    </div>
+      )}
+    </Dialog>
   );
 }

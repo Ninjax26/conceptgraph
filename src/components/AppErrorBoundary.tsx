@@ -22,12 +22,12 @@ export default class AppErrorBoundary extends Component<Props, State> {
   render(): ReactNode {
     if (this.state.hasError) {
       return (
-        <main className="grid min-h-[calc(100vh-64px)] place-items-center p-6">
-          <div className="max-w-md rounded-md border border-red-200 bg-red-50 p-5 text-center">
-            <h1 className="text-base font-semibold text-red-900">The dashboard hit an unexpected error</h1>
-            <p className="mt-2 text-sm text-red-700">Your documents are safe. Reload the page to reconnect.</p>
-            <button className="mt-4 rounded-md bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800" onClick={() => window.location.reload()} type="button">
-              Reload dashboard
+        <main className="grid min-h-[calc(100dvh-56px)] place-items-center p-6">
+          <div role="alert" className="max-w-md rounded-xl border border-line bg-surface p-6 text-center shadow-overlay">
+            <h1 className="text-[17px] font-semibold text-ink">Something went wrong on this page</h1>
+            <p className="mt-2 text-sm leading-6 text-ink-secondary">Your documents are safe. Reload the page to reconnect.</p>
+            <button className="btn-primary mt-4" onClick={() => window.location.reload()} type="button">
+              Reload page
             </button>
           </div>
         </main>

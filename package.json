@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "test:frontend": "node --test tests/retrieval_status.test.mjs",
+    "test:frontend": "node --test tests/retrieval_status.test.mjs tests/citations.test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

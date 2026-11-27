@@ -1,122 +1,79 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
-import { BookOpen, LoaderCircle } from "lucide-react";
+import { CloudOff, Radio } from "lucide-react";
 
 import PdfPreviewModal from "@/components/PdfPreviewModal";
+import { Dialog, EmptyState, Spinner } from "@/components/ui/primitives";
 import { buildGraphElements } from "@/lib/graphElements";
-import SavedSampleCourse from "./SavedSampleCourse";
-import {
-  API_BASE_URL,
-  getPublicSample,
-  type PublicSampleResponse,
-} from "@/services/api";
+import { API_BASE_URL, getPublicSample, type PublicSampleResponse } from "@/services/api";
 
 const ConceptGraphCanvas = lazy(() => import("@/components/ConceptGraphCanvas"));
 
-export default function PublicSampleCourse(): JSX.Element {
-  const [showLive, setShowLive] = useState(false);
-  return <div className="mx-auto max-w-7xl space-y-4">
-    <SavedSampleCourse />
-    <button type="button" aria-expanded={showLive} onClick={() => setShowLive(!showLive)}
-      className="min-h-11 px-2 text-sm font-medium text-teal-800 underline underline-offset-4 dark:text-teal-200">
-      {showLive ? "Hide live sample" : "Explore the live uploaded course (requires server connection)"}
-    </button>
-    {showLive ? <LiveSampleCourse /> : null}
-  </div>;
-}
+const GRAPH_STATUS_LABEL: Record<string, string> = {
+  GRAPH_READY: "Graph ready",
+  GRAPH_PARTIAL: "Partial graph",
+  READY_WITHOUT_GRAPH: "No validated graph",
+};
 
-function LiveSampleCourse(): JSX.Element {
+/** The live, read-only public course. Requires the API; loads only when opened. */
+export default function PublicSampleCourse({ open, onClose }: { open: boolean; onClose: () => void }): JSX.Element {
   const [sample, setSample] = useState<PublicSampleResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ title: string; url: string } | null>(null);
 
   useEffect(() => {
+    if (!open) return undefined;
     let active = true;
+    setError(null);
     getPublicSample()
-      .then((result) => {
-        if (active) setSample(result);
-      })
-      .catch(() => {
-        if (active) setError("The public sample is temporarily unavailable.");
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+      .then((result) => { if (active) setSample(result); })
+      .catch(() => { if (active) setError("The live public course is unavailable right now. The server may be waking up; try again in a minute."); });
+    return () => { active = false; };
+  }, [open]);
 
-  const graph = useMemo(
-    () => buildGraphElements(sample?.graph_context ?? []),
-    [sample],
-  );
+  const graph = useMemo(() => buildGraphElements(sample?.graph_context ?? []), [sample]);
 
   return (
-    <section className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white p-5 shadow-xl shadow-slate-200/40 dark:border-white/10 dark:bg-[#15151b] dark:shadow-black/30">
-      <PdfPreviewModal
-        isOpen={preview !== null}
-        onClose={() => setPreview(null)}
-        previewUrl={preview?.url ?? ""}
-        title={preview?.title ?? "Public sample PDF"}
-      />
-      <div className="mb-4 flex items-start justify-between gap-3">
-        <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-teal-700">
-            <BookOpen className="h-3 w-3" />
-            Public read-only sample
-          </span>
-          <h2 className="mt-2 text-lg font-semibold text-ink dark:text-white">
-            {sample?.course_name ?? "Pre-uploaded sample course"}
-          </h2>
-          <p className="mt-1 text-sm leading-5 text-slate-500 dark:text-slate-400">
-            Explore a prepared concept graph without an access code. Uploads and AI operations remain reviewer-only.
-          </p>
-        </div>
-      </div>
-
-      {!sample && !error ? (
-        <div className="grid min-h-[360px] place-items-center rounded-lg border border-dashed border-slate-200 bg-slate-50 text-sm text-slate-500">
-          <span className="inline-flex items-center gap-2">
-            <LoaderCircle className="h-4 w-4 animate-spin" />
-            Loading public sample...
-          </span>
-        </div>
-      ) : null}
-      {error ? (
-        <div className="grid min-h-[240px] place-items-center rounded-lg border border-dashed border-slate-200 bg-slate-50 px-6 text-center text-sm text-slate-500">
-          {error}
-        </div>
-      ) : null}
-      {sample ? (
-        <>
-          <div className="mb-3 flex flex-wrap gap-2 text-xs text-slate-500">
-            <span className="rounded-full bg-slate-100 px-2.5 py-1">
-              {sample.documents.length} PDF{sample.documents.length === 1 ? "" : "s"}
-            </span>
-            <span className="rounded-full bg-slate-100 px-2.5 py-1">
-              {sample.graph_metadata.total_nodes} concepts
-            </span>
-            <span className="rounded-full bg-slate-100 px-2.5 py-1">
-              {sample.graph_status.split("_").join(" ").toLowerCase()}
-            </span>
-          </div>
-          <div className="h-[430px]">
-            <Suspense fallback={<div className="grid h-full place-items-center text-sm text-slate-500">Loading graph...</div>}>
-              <ConceptGraphCanvas
-                nodes={graph.nodes}
-                edges={graph.edges}
-                onOpenSource={(node) => {
-                  if (!node.uploadId) return;
-                  const pageSuffix = node.pageNumber ? `#page=${node.pageNumber}` : "";
-                  setPreview({
-                    title: node.pageNumber
-                      ? `${node.documentName || "Sample PDF"} · Page ${node.pageNumber}`
-                      : node.documentName || "Sample PDF",
-                    url: `${API_BASE_URL}/public/sample/uploads/${node.uploadId}/preview${pageSuffix}`,
-                  });
-                }}
-              />
-            </Suspense>
-          </div>
-        </>
-      ) : null}
-    </section>
+    <>
+      <Dialog
+        open={open && preview === null}
+        onClose={onClose}
+        size="xl"
+        icon={Radio}
+        title={sample?.course_name ?? "Live uploaded course"}
+        description="A read-only course processed by the live pipeline. Uploads and questions remain reviewer-only."
+      >
+        {error ? (
+          <EmptyState icon={CloudOff} title="Couldn't reach the server" detail={error} />
+        ) : !sample ? (
+          <div className="grid h-[60dvh] place-items-center text-sm text-ink-muted"><Spinner label="Loading live course…" /></div>
+        ) : (
+          <>
+            <div className="mb-3 flex flex-wrap gap-2 text-meta">
+              <span className="badge-neutral tabular">{sample.documents.length} PDF{sample.documents.length === 1 ? "" : "s"}</span>
+              <span className="badge-neutral tabular">{sample.graph_metadata.total_nodes} concepts</span>
+              <span className="badge-accent">{GRAPH_STATUS_LABEL[sample.graph_status] ?? sample.graph_status}</span>
+            </div>
+            <div className="h-[62dvh] min-h-[360px]">
+              <Suspense fallback={<div className="grid h-full place-items-center"><Spinner label="Loading concept map…" /></div>}>
+                <ConceptGraphCanvas
+                  nodes={graph.nodes}
+                  edges={graph.edges}
+                  caption="live extraction"
+                  onOpenSource={(node) => {
+                    if (!node.uploadId) return;
+                    const pageSuffix = node.pageNumber ? `#page=${node.pageNumber}` : "";
+                    setPreview({
+                      title: node.pageNumber ? `${node.documentName || "Sample PDF"} · page ${node.pageNumber}` : node.documentName || "Sample PDF",
+                      url: `${API_BASE_URL}/public/sample/uploads/${node.uploadId}/preview${pageSuffix}`,
+                    });
+                  }}
+                />
+              </Suspense>
+            </div>
+          </>
+        )}
+      </Dialog>
+      <PdfPreviewModal isOpen={preview !== null} onClose={() => setPreview(null)} previewUrl={preview?.url ?? ""} title={preview?.title ?? "Public sample PDF"} />
+    </>
   );
 }

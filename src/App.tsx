@@ -1,96 +1,155 @@
-import { lazy, Suspense, useEffect, useRef, useState, type MouseEvent } from "react";
-import { BookOpen, Network, Waypoints } from "lucide-react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { MotionConfig } from "framer-motion";
+import { BookOpen, Github, Moon, Network, Sun } from "lucide-react";
 
 import AppErrorBoundary from "@/components/AppErrorBoundary";
+import { Wordmark } from "@/components/Brand";
 import DemoAccessGate from "@/components/DemoAccessGate";
-import PublicSampleCourse from "@/components/PublicSampleCourse";
+import { Spinner } from "@/components/ui/primitives";
+import { useTheme } from "@/lib/theme";
+import { cn } from "@/lib/utils";
 
 const Home = lazy(() => import("@/pages/Home"));
 const Dashboard = lazy(() => import("@/pages/Dashboard"));
+const SampleExplorer = lazy(() => import("@/pages/SampleExplorer"));
 
 export type Page = "home" | "dashboard" | "sample";
 
+const TITLES: Record<Page, string> = {
+  home: "ConceptGraph | Understand the connections. Verify the answers.",
+  sample: "Prepared sample | ConceptGraph",
+  dashboard: "Reviewer workspace | ConceptGraph",
+};
+
 export default function App(): JSX.Element {
   const [page, setPage] = useState<Page>(() => getPageFromPath());
+  const [theme, toggleTheme] = useTheme();
   const mainRef = useRef<HTMLDivElement>(null);
 
-  function navigate(nextPage: Page): void {
-    const path = nextPage === "home" ? "/" : "/" + nextPage;
+  function navigate(nextPage: Page, search = ""): void {
+    const path = (nextPage === "home" ? "/" : `/${nextPage}`) + search;
     window.history.pushState({}, "", path);
     setPage(nextPage);
     window.scrollTo(0, 0);
-    window.requestAnimationFrame(() => mainRef.current?.focus());
-  }
-
-  function followRoute(event: MouseEvent<HTMLAnchorElement>, nextPage: Page): void {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    if (nextPage === page && window.location.search) return;
-    event.preventDefault();
-    navigate(nextPage);
+    window.requestAnimationFrame(() => mainRef.current?.focus({ preventScroll: true }));
   }
 
   useEffect(() => {
     const handlePopState = () => setPage(getPageFromPath());
+    // Any <a data-route> in the app navigates client-side; modifier clicks,
+    // new-tab targets and hash links keep normal browser behaviour.
+    const onClick = (event: globalThis.MouseEvent) => {
+      const anchor = (event.target as Element | null)?.closest?.("a[data-route]") as HTMLAnchorElement | null;
+      if (!anchor || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || anchor.target) return;
+      const url = new URL(anchor.href);
+      const next = pageFromPathname(url.pathname);
+      if (url.origin !== window.location.origin || !next || url.hash) return;
+      event.preventDefault();
+      if (url.pathname === window.location.pathname && url.search === window.location.search) return;
+      navigate(next, url.search);
+    };
     window.addEventListener("popstate", handlePopState);
-    return () => window.removeEventListener("popstate", handlePopState);
+    document.addEventListener("click", onClick);
+    return () => {
+      window.removeEventListener("popstate", handlePopState);
+      document.removeEventListener("click", onClick);
+    };
+    // navigate only uses stable setters and refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    document.title = page === "sample"
-      ? "Public sample | ConceptGraph"
-      : page === "dashboard"
-        ? "Reviewer workspace | ConceptGraph"
-        : "ConceptGraph | Source-grounded PDF GraphRAG";
-  }, [page]);
+  useEffect(() => { document.title = TITLES[page]; }, [page]);
 
   return (
-    <div className="min-h-screen bg-white font-sans dark:bg-[#0B0B0F]">
-      <a href="#main-content" className="sr-only fixed left-3 top-2 z-[60] rounded-md bg-white px-3 py-2 text-sm font-semibold text-ink shadow-lg focus:not-sr-only focus:outline focus:outline-2 focus:outline-teal-700">
-        Skip to content
-      </a>
-      <nav aria-label="Primary" className="fixed inset-x-0 top-0 z-50 flex h-16 items-center border-b border-slate-200 bg-white/95 px-3 backdrop-blur sm:px-6 dark:border-white/10 dark:bg-[#0B0B0F]/95">
-        <div className="mx-auto flex w-full min-w-0 items-center justify-between gap-2">
-          <a href="/" onClick={(event) => followRoute(event, "home")} aria-label="ConceptGraph home" className="flex min-w-0 items-center gap-2 rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 sm:gap-3">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-ink text-sm font-bold text-white dark:bg-teal-300 dark:text-slate-950"><Waypoints size={20} aria-hidden="true" /></span>
-            <span className="hidden min-w-0 text-left sm:block">
-              <span className="block truncate text-sm font-semibold text-ink dark:text-white">ConceptGraph</span>
-              <span className="block truncate text-xs text-slate-500 dark:text-slate-400">Source-grounded PDF learning</span>
-            </span>
-          </a>
-
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <a href="/sample" onClick={(event) => followRoute(event, "sample")} aria-current={page === "sample" ? "page" : undefined} className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-semibold text-ink transition-colors hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 sm:px-3 sm:text-sm dark:border-white/15 dark:bg-white/5 dark:text-white dark:hover:bg-white/10">
-              <BookOpen className="h-4 w-4" aria-hidden="true" /><span className="sm:hidden">Sample</span><span className="hidden sm:inline">Public demo</span>
+    <MotionConfig reducedMotion="user">
+      <div className="min-h-screen bg-canvas text-ink">
+        <a href="#main-content" className="btn-ink sr-only fixed left-3 top-2 z-[100] focus:not-sr-only">Skip to content</a>
+        <header className="sticky top-0 z-50 border-b border-line bg-canvas/92 backdrop-blur-md supports-[backdrop-filter]:bg-canvas/80">
+          <nav aria-label="Primary" className="mx-auto flex h-14 w-full items-center gap-2 px-3 sm:gap-3 sm:px-5">
+            <a href="/" data-route aria-label="ConceptGraph home" className="mr-1 rounded-md">
+              <span className="sm:hidden"><Wordmark compact /></span>
+              <span className="hidden sm:inline"><Wordmark /></span>
             </a>
-            <a href="/dashboard" onClick={(event) => followRoute(event, "dashboard")} aria-current={page === "dashboard" ? "page" : undefined} className="inline-flex min-h-10 items-center gap-1.5 rounded-md bg-ink px-2.5 text-xs font-semibold text-white transition-colors hover:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 sm:px-3 sm:text-sm dark:bg-teal-300 dark:text-slate-950 dark:hover:bg-teal-200">
-              <Network className="h-4 w-4" aria-hidden="true" /><span className="sm:hidden">Workspace</span><span className="hidden sm:inline">Reviewer workspace</span>
-            </a>
-          </div>
+            <span className="hidden h-5 w-px bg-line sm:block" aria-hidden="true" />
+            <div className="flex items-center gap-0.5">
+              <NavLink href="/sample" active={page === "sample"} icon={BookOpen} label="Sample" longLabel="Prepared sample" />
+              <NavLink href="/dashboard" active={page === "dashboard"} icon={Network} label="Workspace" longLabel="Reviewer workspace" />
+            </div>
+            <div className="ml-auto flex items-center gap-1.5">
+              {page !== "home" ? (
+                <span className={cn("hidden md:inline-flex", page === "sample" ? "badge-neutral" : "badge-accent")}>
+                  <span aria-hidden="true" className={cn("h-1.5 w-1.5 rounded-full", page === "sample" ? "bg-ink-muted" : "bg-accent")} />
+                  {page === "sample" ? "Prepared sample · no AI calls" : "Live workspace"}
+                </span>
+              ) : null}
+              <a
+                href="https://github.com/Ninjax26/conceptgraph-portfolio"
+                target="_blank"
+                rel="noreferrer"
+                className="icon-btn tooltip tooltip-end hidden sm:inline-grid"
+                data-tip="Source code"
+                aria-label="Source code on GitHub (opens in a new tab)"
+              >
+                <Github className="h-[18px] w-[18px]" aria-hidden="true" />
+              </a>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className="icon-btn tooltip tooltip-end"
+                data-tip={theme === "dark" ? "Light theme" : "Dark theme"}
+                aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+              >
+                {theme === "dark" ? <Sun className="h-[18px] w-[18px]" aria-hidden="true" /> : <Moon className="h-[18px] w-[18px]" aria-hidden="true" />}
+              </button>
+            </div>
+          </nav>
+        </header>
+        <div id="main-content" ref={mainRef} tabIndex={-1}>
+          <AppErrorBoundary>
+            <Suspense fallback={<div className="grid min-h-[calc(100dvh-56px)] place-items-center text-sm text-ink-muted"><Spinner label="Loading…" /></div>}>
+              {page === "home" && <Home />}
+              {page === "sample" && <SampleExplorer />}
+              {page === "dashboard" && (
+                <DemoAccessGate>
+                  <Dashboard />
+                </DemoAccessGate>
+              )}
+            </Suspense>
+          </AppErrorBoundary>
         </div>
-      </nav>
-      <div id="main-content" ref={mainRef} tabIndex={-1} className="pt-16">
-        <AppErrorBoundary>
-          <Suspense fallback={<div className="grid min-h-[calc(100vh-64px)] place-items-center text-sm text-slate-500">Loading workspace...</div>}>
-            {page === "home" && <Home />}
-            {page === "dashboard" && (
-              <DemoAccessGate>
-                <Dashboard />
-              </DemoAccessGate>
-            )}
-            {page === "sample" && (
-              <main className="sample-studio min-h-screen px-3 py-5 sm:px-6 sm:py-8">
-                <PublicSampleCourse />
-              </main>
-            )}
-          </Suspense>
-        </AppErrorBoundary>
       </div>
-    </div>
+    </MotionConfig>
   );
 }
 
+function NavLink({ href, active, icon: Icon, label, longLabel }: {
+  href: string; active: boolean; icon: typeof BookOpen; label: string; longLabel: string;
+}): JSX.Element {
+  return (
+    <a
+      href={href}
+      data-route
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "relative inline-flex min-h-9 items-center gap-1.5 rounded-md px-2.5 text-toolbar font-medium transition-colors duration-100",
+        active ? "text-ink" : "text-ink-muted hover:bg-surface-hover hover:text-ink",
+      )}
+    >
+      <Icon className="h-4 w-4" aria-hidden="true" />
+      <span className="sm:hidden">{label}</span>
+      <span className="hidden sm:inline">{longLabel}</span>
+      {active ? <span aria-hidden="true" className="absolute inset-x-2.5 -bottom-[11px] h-0.5 rounded-full bg-accent" /> : null}
+    </a>
+  );
+}
+
+function pageFromPathname(pathname: string): Page | null {
+  if (["/dashboard", "/reviewer"].includes(pathname)) return "dashboard";
+  if (pathname === "/sample") return "sample";
+  if (pathname === "/") return "home";
+  return null;
+}
+
 function getPageFromPath(): Page {
-  if (["/dashboard", "/reviewer"].includes(window.location.pathname)) return "dashboard";
-  if (window.location.pathname === "/sample") return "sample";
-  return "home";
+  return pageFromPathname(window.location.pathname) ?? "home";
 }
