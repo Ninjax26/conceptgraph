@@ -63,8 +63,8 @@ Tests: `python -m unittest discover -s tests` and `npm run test:frontend && npm 
 
 Reviewers share data and one access code. Rate limits and provider metrics are per-process and reset on restart. OCR does not handle tables, diagrams, handwriting or equations well. Concept-name matching cannot merge synonyms or tell homonyms apart. All evaluation sets are small and authored by the developer. Next steps: an independently labelled multi-subject benchmark and graph-quality checks on real course material.
 
----
+## Maintenance and contributions
 
-Interface design: [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md).
+Maintained by [Apoorv Pal](https://github.com/Ninjax26). Report bugs and suggest improvements through [GitHub Issues](https://github.com/Ninjax26/conceptgraph/issues). For bug reports, include steps to reproduce, the expected and actual behavior, and a public sample or minimal fixture where possible.
 
-Developed in the [conceptgraph-portfolio repository](https://github.com/Ninjax26/conceptgraph), based on the [original ConceptGraph project](https://github.com/Ninjax26/conceptgraph).
+For pull requests, describe the change and include the relevant test results. See the [engineering handbook](ENGINEERING_HANDBOOK.md) for project conventions and runtime guarantees.
