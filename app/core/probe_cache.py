@@ -17,7 +17,7 @@ from typing import Any
 class SingleFlightCache:
     def __init__(self, *, max_entries: int = 32) -> None:
         self._values: OrderedDict[str, tuple[float, Any]] = OrderedDict()
-        self._locks: dict[str, asyncio.Lock] = {}
+        self._locks: dict[str, tuple[asyncio.Lock, int]] = {}
         self._max_entries = max_entries
 
     def _fresh(self, key: str, now: float) -> tuple[bool, Any]:
@@ -32,19 +32,26 @@ class SingleFlightCache:
         hit, value = self._fresh(key, clock())
         if hit:
             return value
-        lock = self._locks.setdefault(key, asyncio.Lock())
-        async with lock:
-            hit, value = self._fresh(key, clock())
-            if hit:
+        entry = self._locks.get(key)
+        lock, users = entry if entry is not None else (asyncio.Lock(), 0)
+        self._locks[key] = (lock, users + 1)
+        try:
+            async with lock:
+                hit, value = self._fresh(key, clock())
+                if hit:
+                    return value
+                value = await compute()
+                self._values[key] = (clock() + ttl_seconds, value)
+                self._values.move_to_end(key)
+                while len(self._values) > self._max_entries:
+                    self._values.popitem(last=False)
                 return value
-            value = await compute()
-            self._values[key] = (clock() + ttl_seconds, value)
-            self._values.move_to_end(key)
-            while len(self._values) > self._max_entries:
-                old, _ = self._values.popitem(last=False)
-                self._locks.pop(old, None)
-            return value
+        finally:
+            _, users = self._locks[key]
+            if users == 1:
+                del self._locks[key]
+            else:
+                self._locks[key] = (lock, users - 1)
 
     def clear(self) -> None:
         self._values.clear()
-        self._locks.clear()

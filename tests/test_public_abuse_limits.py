@@ -34,8 +34,10 @@ class SingleFlightCacheTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_errors_are_not_cached_and_entries_are_bounded(self):
         cache = SingleFlightCache(max_entries=2)
-        with self.assertRaises(RuntimeError):
-            await cache.get("x", 10, AsyncMock(side_effect=RuntimeError("down")))
+        for key in range(24):
+            with self.assertRaises(RuntimeError):
+                await cache.get(str(key), 10, AsyncMock(side_effect=RuntimeError("down")))
+        self.assertEqual(cache._locks, {})
         self.assertEqual(await cache.get("x", 10, AsyncMock(return_value="ok")), "ok")
         for key in "abc":
             await cache.get(key, 10, AsyncMock(return_value=key))
