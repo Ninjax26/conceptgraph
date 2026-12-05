@@ -104,7 +104,7 @@ def _figures(text: str) -> set[str]:
         if value.startswith("."):
             value = "0" + value
         value = value.replace(",", "") if re.fullmatch(r"\d{1,3}(?:,\d{3})+", value) else value
-        return sign + re.sub(r"\.0+$", "", value)
+        return sign + (value.rstrip("0").rstrip(".") if "." in value else value)
     return {canonical(value) for value in _FIGURE.findall(text)}
 
 
@@ -120,6 +120,15 @@ def unverified_figures(answer: str, question: str, passages: list[str]) -> set[s
     return _figures(body) - _figures(question) - _figures(" ".join(passages))
 
 
+_UNIT = re.compile(r"(?P<amount>" + _FIGURE.pattern + ")" + r"\s*(?P<unit>milliseconds?|seconds?|minutes?|hours?|days?|weeks?|months?|years?|kPa|MPa|Pa|psi|L/min|m3/h|kg|km|mg|mL|°C|%)(?!\w)", re.I)
+
+
+def _measurements(text: str) -> set[tuple[str, str]]:
+    return {(next(iter(_figures(match["amount"]))),
+             match["unit"].casefold().removesuffix("s"))
+            for match in _UNIT.finditer(text)}
+
+
 def has_unverified_detail(answer: str, question: str, sources: list[dict[str, Any]]) -> bool:
     """Check explicit claim forms; ordinary semantic support needs review."""
     refs = citation_references(answer, sources)
@@ -128,7 +137,22 @@ def has_unverified_detail(answer: str, question: str, sources: list[dict[str, An
         return False
     passages = [" ".join(str(sources[index].get("supporting_passage") or "").split())
                 for index in sorted(indices)]
-    if unverified_figures(answer, question, passages):
+    # Keep adjacent citations together. Bind each preceding block of claims to
+    # its own citations so values cannot migrate between independently cited blocks.
+    normalized = normalize_citation_labels(answer)
+    end = 0
+    for group in re.finditer(r"(?:\[Source\s+\d+(?:,\s*p\.\s*\d+)?\][ \t]*)+", normalized, re.I):
+        claim = normalized[end:group.start()]
+        end = group.end()
+        cited = [sources[int(label[1]) - 1]["supporting_passage"] for label in _LABEL.finditer(group[0])
+                 if 1 <= int(label[1]) <= len(sources)]
+        # The reader's number may be repeated to explain that it is undocumented.
+        unsupported = re.fullmatch(r"\W*(?:error\s+)?\d+\s+is\s+not\s+(?:covered|documented|specified)\W*", claim, re.I)
+        if unverified_figures(claim, question if unsupported else "", cited):
+            return True
+        if _measurements(claim) - set().union(*(_measurements(text) for text in cited)):
+            return True
+    if unverified_figures(normalized[end:], "", []):
         return True
     body = " ".join(_REFERENCE.sub("", answer).split())
     # A transport or protocol named by the reader may be discussed as missing.

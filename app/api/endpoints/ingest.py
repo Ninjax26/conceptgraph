@@ -51,7 +51,7 @@ async def upload_document(
         raise HTTPException(status_code=400, detail="Only PDF files are supported.")
     if len(file.filename) > 255:
         raise HTTPException(status_code=400, detail="The PDF filename must be 255 characters or fewer.")
-    if file.content_type not in {"application/pdf", "application/x-pdf"}:
+    if file.content_type not in {None, "", "application/octet-stream", "application/pdf", "application/x-pdf"}:
         raise HTTPException(status_code=400, detail="The selected file is not a valid PDF.")
     if file.size is not None and file.size > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail=MAX_UPLOAD_DETAIL)

@@ -125,6 +125,11 @@ def _counts_head(passage: str, head: str) -> bool:
     for sentence in _SENTENCE.findall(passage):
         tokens = _tokens(sentence)
         for index, token in enumerate(tokens):
+            if _stem(token).startswith(_stem(head)):
+                tail = tokens[index + 1:]
+                for prefix in (["are", "limited", "to"], ["is", "limited", "to"], ["are", "capped", "at"], ["is", "capped", "at"]):
+                    if tail[:len(prefix)] == prefix and len(tail) > len(prefix) and _is_quantity(tail[len(prefix)]):
+                        return True
             if _stem(token).startswith(_stem(head)) and any(_is_quantity(t) for t in tokens[max(0, index - 3):index]):
                 return True
     return False

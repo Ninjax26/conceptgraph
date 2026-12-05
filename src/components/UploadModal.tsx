@@ -48,7 +48,7 @@ export default function UploadModal({ isOpen, onClose, onUploaded, courses = [],
   const choose = (selected: File | undefined | null) => {
     if (!selected) return;
     if (selected.size > MAX_FILE_BYTES) { setError("PDF files must be 10 MB or smaller."); setFile(null); return; }
-    if (selected.type !== "application/pdf") { setError("Please choose a PDF file."); setFile(null); return; }
+    if (!selected.name.toLowerCase().endsWith(".pdf") || !["", "application/pdf", "application/x-pdf", "application/octet-stream"].includes(selected.type)) { setError("Please choose a PDF file."); setFile(null); return; }
     setFile(selected);
     setError(null);
   };

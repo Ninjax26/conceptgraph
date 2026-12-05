@@ -13,9 +13,10 @@ const Home = lazy(() => import("@/pages/Home"));
 const Dashboard = lazy(() => import("@/pages/Dashboard"));
 const SampleExplorer = lazy(() => import("@/pages/SampleExplorer"));
 
-export type Page = "home" | "dashboard" | "sample";
+export type Page = "home" | "dashboard" | "sample" | "missing";
 
 const TITLES: Record<Page, string> = {
+  missing: "Page not found | ConceptGraph",
   home: "ConceptGraph | Understand the connections. Verify the answers.",
   sample: "Prepared sample | ConceptGraph",
   dashboard: "Reviewer workspace | ConceptGraph",
@@ -76,7 +77,7 @@ export default function App(): JSX.Element {
               <NavLink href="/dashboard" active={page === "dashboard"} icon={Network} label="Workspace" longLabel="Reviewer workspace" />
             </div>
             <div className="ml-auto flex items-center gap-1.5">
-              {page !== "home" ? (
+              {(page === "sample" || page === "dashboard") ? (
                 <span className={cn("hidden md:inline-flex", page === "sample" ? "badge-neutral" : "badge-accent")}>
                   <span aria-hidden="true" className={cn("h-1.5 w-1.5 rounded-full", page === "sample" ? "bg-ink-muted" : "bg-accent")} />
                   {page === "sample" ? "Prepared sample · no AI calls" : "Live workspace"}
@@ -107,6 +108,7 @@ export default function App(): JSX.Element {
         <div id="main-content" ref={mainRef} tabIndex={-1}>
           <AppErrorBoundary>
             <Suspense fallback={<div className="grid min-h-[calc(100dvh-56px)] place-items-center text-sm text-ink-muted"><Spinner label="Loading…" /></div>}>
+              {page === "missing" && <main className="mx-auto max-w-xl p-8"><h1>Page not found</h1><a data-route href="/" className="btn-primary mt-4">Return home</a></main>}
               {page === "home" && <Home />}
               {page === "sample" && <SampleExplorer />}
               {page === "dashboard" && (
@@ -151,5 +153,5 @@ function pageFromPathname(pathname: string): Page | null {
 }
 
 function getPageFromPath(): Page {
-  return pageFromPathname(window.location.pathname) ?? "home";
+  return pageFromPathname(window.location.pathname) ?? "missing";
 }

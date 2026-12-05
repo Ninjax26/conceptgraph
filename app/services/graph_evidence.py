@@ -216,7 +216,10 @@ def states_order(text: str, first: str, second: str) -> str | None:
     transition = r",\s+(?:and\s+)?(?:then\s+(?:study\s+)?|(?:continue|finish)\s+with\s+)"
     sentences = [sentence for sentence in re.split(r"(?<=[.!?])\s+", " ".join(text.split()))
                  if len(sentence) <= EVIDENCE_PASSAGE_LIMIT]
-    direct = next((sentence for sentence in sentences if declaration.fullmatch(sentence)), None)
+    reverse = re.compile(rf"{later}\s+requires\s+prior\s+knowledge\s+of\s+{earlier}[.!]?", re.I)
+    direct = next((sentence for sentence in sentences
+                   if declaration.fullmatch(re.sub(r"\s+in this course(?=[.!]?$)", "", sentence, flags=re.I))
+                   or reverse.fullmatch(sentence)), None)
     if direct:
         return direct
     for sentence in sentences:
