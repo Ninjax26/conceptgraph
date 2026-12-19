@@ -1,3 +1,5 @@
+import { readQueryStream, type QueryProgress } from "./queryStream";
+
 export interface ConceptNode {
   id: string;
   name: string;
@@ -222,7 +224,7 @@ async function fetchWithTimeout(url: string, options: RequestInit & { timeout?: 
       credentials: "include",
       ...requestOptions,
       headers,
-      signal: controller.signal,
+      signal: requestOptions.signal ?? controller.signal,
     });
     clearTimeout(id);
     if (!response.ok) {
@@ -312,10 +314,12 @@ export async function sendQuery(
   question: string,
   courseId: string,
   retrievalMode: RetrievalMode = "two_hop",
+  progress?: QueryProgress,
 ): Promise<QueryResponse> {
-  return fetchJson<QueryResponse>(`${API_BASE_URL}/query`, {
+  const response = await fetchWithTimeout(`${API_BASE_URL}/query`, {
     method: "POST",
     headers: {
+      Accept: progress ? "application/x-ndjson" : "application/json",
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
@@ -323,8 +327,10 @@ export async function sendQuery(
       course_id: courseId,
       retrieval_mode: retrievalMode,
     }),
-    timeout: 60000, // 60s timeout for LLM synthesis
+    timeout: 60000,
+    signal: typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(60000) : undefined,
   });
+  return progress ? readQueryStream(response, progress) : response.json();
 }
 
 export async function getProviderStatus(): Promise<ProviderStatusResponse> {

@@ -20,6 +20,8 @@ RUN useradd --create-home --uid 10001 conceptgraph \
 
 COPY --chown=conceptgraph:conceptgraph app ./app
 
+COPY public/sample/course.json public/sample/web-foundations.pdf public/sample/identity-security.pdf public/sample/data-reliability.pdf ./public/sample/
+
 USER conceptgraph
 
 EXPOSE 8000

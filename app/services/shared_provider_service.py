@@ -9,6 +9,7 @@ from app.core.config import settings
 from app.core.blocking import run_blocking_safely
 from app.core.database import AsyncSessionLocal
 from app.core.exceptions import LLMProviderRateLimitError, LLMProviderUnavailableError, SharedProviderBudgetExceeded
+from app.services.query_profile import measure, record
 from app.services.provider_metrics import provider_metrics
 from app.services.provider_budget_policy import BudgetUsage, admission_denial, estimated_reservation
 
@@ -16,6 +17,11 @@ provider_call_counts: ContextVar[dict[str, int] | None] = ContextVar("provider_c
 
 
 async def reserve_provider_request(provider: str, *, operation: str = "interactive", estimated_tokens: int = 0):
+    with measure(f"{provider}_budget"):
+        await _reserve(provider, operation, estimated_tokens)
+
+
+async def _reserve(provider, operation, estimated_tokens):
     if type(estimated_tokens) is not int or estimated_tokens < 0:
         raise ValueError("Estimated token reservation must be a nonnegative integer.")
     if not settings.shared_provider_limits_enabled:
@@ -25,8 +31,9 @@ async def reserve_provider_request(provider: str, *, operation: str = "interacti
     try:
         async with AsyncSessionLocal() as session:
             async with session.begin():
-                await session.execute(text("SELECT pg_advisory_xact_lock(hashtext(:key))"),
-                                      {"key": f"conceptgraph:provider:{settings.shared_provider_scope}:{provider}"})
+                with measure(f"{provider}_acquire_and_lock"):
+                    await session.execute(text("SELECT pg_advisory_xact_lock(hashtext(:key))"),
+                                          {"key": f"conceptgraph:provider:{settings.shared_provider_scope}:{provider}"})
                 epoch = float((await session.execute(text("SELECT extract(epoch FROM clock_timestamp())"))).scalar_one())
                 minute, day = math.floor(epoch / 60), math.floor(epoch / 86400)
                 params = {"scope": settings.shared_provider_scope, "provider": provider, "minute": minute, "day": day}
@@ -60,8 +67,12 @@ async def observe_provider_call(provider, operation, generate, *, input_characte
     counters = provider_call_counts.get()
     if counters is not None:
         counters[operation] = counters.get(operation, 0) + 1
-    return await run_blocking_safely(provider_metrics.observe, provider, operation, generate,
-                                   input_characters=input_characters, failover=failover, repair=repair)
+    record(f"{provider}_attempts")
+    with measure(f"{provider}_call"):
+        return await run_blocking_safely(
+            provider_metrics.observe, provider, operation, generate,
+            input_characters=input_characters, failover=failover, repair=repair,
+        )
 
 
 async def shared_provider_status():

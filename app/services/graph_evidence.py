@@ -25,6 +25,7 @@ import re
 from collections.abc import Iterable
 from typing import Any
 
+from app.services.query_profile import record
 from app.services.retrieval_candidates import EVIDENCE_PASSAGE_LIMIT
 
 logger = logging.getLogger(__name__)
@@ -159,6 +160,7 @@ async def score_graph_prerequisites(
                     continue
                 scored.append({**chunk, "supporting_evidence": True})
     except Exception as exc:
+        record("graph_scoring_failed")
         logger.warning("Optional graph prerequisite scoring unavailable (%s)", type(exc).__name__)
         return []
     return scored
@@ -322,6 +324,7 @@ async def verified_prerequisite_evidence(
                     source["source_id"] = f"source-{index}"
                 return sources, {**confidence, "basis": "verified_prerequisite_path", "prerequisite": name, "hop": hop}
     except Exception as exc:
+        record("graph_path_failed")
         logger.warning("Optional prerequisite path verification unavailable (%s)", type(exc).__name__)
     return None
 

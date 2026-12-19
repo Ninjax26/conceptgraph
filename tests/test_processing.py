@@ -465,64 +465,14 @@ class ProcessingRulesTests(unittest.TestCase):
         self.assertEqual(verified.expires_in_seconds, 200)
 
     def test_public_sample_is_read_only_and_does_not_call_an_llm(self):
-        document = SimpleNamespace(
-            upload_id="sample-upload",
-            original_filename="sample.pdf",
-        )
-        context = SimpleNamespace(
-            course=SimpleNamespace(id="sample-course", display_name="SAMPLE"),
-            documents=(document,),
-            graph_status=GraphStatus.GRAPH_READY.value,
-        )
-        graph = SimpleNamespace(
-            concepts=[
-                {
-                    "concept": {"id": "node-1", "name": "Sample concept"},
-                    "related_concepts": [],
-                    "prerequisites": [],
-                    "relationships": [],
-                }
-            ],
-            metadata={
-                "total_nodes": 1,
-                "total_edges": 0,
-                "displayed_nodes": 1,
-                "displayed_edges": 0,
-                "filter_reason": "public_sample",
-                "graph_status": GraphStatus.GRAPH_READY.value,
-            },
-        )
-        retrieval = SimpleNamespace(fetch_course_graph=AsyncMock(return_value=graph))
-        request = Request(
-            {
-                "type": "http",
-                "method": "GET",
-                "path": "/api/v1/public/sample",
-                "query_string": b"",
-                "headers": [],
-                "scheme": "https",
-                "server": ("api.example.com", 443),
-                "client": ("127.0.0.1", 1234),
-            }
-        )
-
-        with (
-            patch.object(public_demo, "_apply_public_rate_limit", AsyncMock()),
-            patch.object(public_demo, "_get_sample_context", AsyncMock(return_value=context)),
-        ):
-            result = asyncio.run(
-                public_demo.get_public_sample(
-                    request,
-                    JSONResponse({}),
-                    SimpleNamespace(),
-                    retrieval,
-                )
-            )
-
-        self.assertEqual(result.course_id, "sample-course")
-        self.assertEqual(result.documents[0].upload_id, "sample-upload")
-        self.assertEqual(result.graph_metadata["filter_reason"], "public_sample")
-        retrieval.fetch_course_graph.assert_awaited_once_with(context)
+        with patch.object(public_demo, "_apply_public_rate_limit", AsyncMock()):
+            result = asyncio.run(public_demo.get_public_sample(SimpleNamespace(), JSONResponse({})))
+            self.assertEqual(result.course_id, "computing-v1")
+            self.assertEqual(len(result.documents), 3)
+            self.assertEqual(result.graph_metadata["filter_reason"], "public_sample")
+            with self.assertRaises(HTTPException) as denied:
+                asyncio.run(public_demo.preview_public_sample_upload("sample-upload", SimpleNamespace(), JSONResponse({})))
+            self.assertEqual(denied.exception.status_code, 404)
 
     def test_configuration_failure_is_permanent(self):
         category, retryable, _ = classify_failure(RuntimeError("GROQ_API_KEY is not configured"))

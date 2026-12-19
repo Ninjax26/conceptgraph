@@ -83,11 +83,11 @@ class PublicSampleTests(unittest.IsolatedAsyncioTestCase):
              patch("app.core.security.rate_limit_service", RateLimitService()):
             for index in range(3):
                 result = await public_demo.get_public_sample(_request("/api/v1/public/sample", f"203.0.113.{index}"),
-                                                             SimpleNamespace(headers={}), None, None)
+                                                             SimpleNamespace(headers={}))
                 self.assertEqual(result, {"course_id": "CYBER"})
             with self.assertRaises(HTTPException) as busy:
                 await public_demo.get_public_sample(_request("/api/v1/public/sample", "203.0.113.99"),
-                                                    SimpleNamespace(headers={}), None, None)
+                                                    SimpleNamespace(headers={}))
         self.assertEqual(busy.exception.status_code, 429)
         build.assert_awaited_once()
 

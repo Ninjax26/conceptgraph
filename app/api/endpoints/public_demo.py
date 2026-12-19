@@ -1,25 +1,24 @@
 from __future__ import annotations
 
 import asyncio
-import logging
-from functools import lru_cache
+import json
+from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response, status
+from fastapi import APIRouter, Header, HTTPException, Request, Response, status
 from pydantic import BaseModel
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.endpoints.ingest import build_pdf_response
 from app.core.config import settings
-from app.core.database import get_postgres_session
-from app.services.course_service import CourseNotFoundError, CourseNotReadyError, CourseService
-from app.services.rag_service import RetrievalService
 from app.core.probe_cache import SingleFlightCache
 from app.core.security import enforce_public_limit
-from app.services.storage_service import ObjectNotFoundError, ObjectStorageError, storage_service
+
+# Never resolve a public request through the reviewer library or object store.
+SAMPLE = Path(__file__).resolve().parents[3] / "public" / "sample"
+FILES = {name: name + ".pdf" for name in ("web-foundations", "identity-security", "data-reliability")}
 
 router = APIRouter(prefix="/api/v1/public", tags=["public-demo"])
-logger = logging.getLogger(__name__)
+
 
 
 class PublicSampleDocument(BaseModel):
@@ -37,14 +36,6 @@ class PublicSampleResponse(BaseModel):
     graph_metadata: dict[str, Any]
 
 
-@lru_cache
-def get_public_retrieval_service() -> RetrievalService:
-    return RetrievalService()
-
-
-# Public sample data changes only when the sample course is reprocessed; cache it
-# briefly so unauthenticated traffic cannot turn into one database, graph or
-# storage read per request.
 public_cache = SingleFlightCache(max_entries=16)
 
 
@@ -61,65 +52,45 @@ async def _apply_public_rate_limit(request: Request, response: Response) -> None
     response.headers.update(headers)
 
 
-async def _get_sample_context(db: AsyncSession):
-    if not settings.public_sample_course_id:
-        raise HTTPException(
-            status_code=404,
-            detail="The public sample course has not been configured.",
-        )
-    try:
-        return await CourseService().get_ready_context(
-            db,
-            settings.public_sample_course_id,
-        )
-    except (CourseNotFoundError, CourseNotReadyError) as exc:
-        raise HTTPException(
-            status_code=404,
-            detail="The public sample course is not available yet.",
-        ) from exc
-
-
 @router.get("/sample", response_model=PublicSampleResponse)
-async def get_public_sample(
-    request: Request,
-    response: Response,
-    db: AsyncSession = Depends(get_postgres_session),
-    retrieval_service: RetrievalService = Depends(get_public_retrieval_service),
-) -> PublicSampleResponse:
+async def get_public_sample(request: Request, response: Response) -> PublicSampleResponse:
     await _apply_public_rate_limit(request, response)
-    return await public_cache.get(
-        f"sample:{settings.public_sample_course_id}", settings.public_sample_cache_seconds,
-        lambda: _build_public_sample(db, retrieval_service),
-    )
+    return await public_cache.get("computing-v1", settings.public_sample_cache_seconds, _build_public_sample)
 
 
-async def _build_public_sample(db: AsyncSession, retrieval_service: RetrievalService) -> PublicSampleResponse:
-    context = await _get_sample_context(db)
-    try:
-        graph = await retrieval_service.fetch_course_graph(context)
-    except Exception as exc:
-        logger.exception("Public sample graph retrieval failed")
-        raise HTTPException(
-            status_code=503,
-            detail="The public sample graph is temporarily unavailable.",
-        ) from exc
-
+async def _build_public_sample() -> PublicSampleResponse:
+    manifest = json.loads(await asyncio.to_thread((SAMPLE / "course.json").read_text, encoding="utf-8"))
+    pages = {doc["filename"]: doc["pages"] for doc in manifest["documents"]}
+    documents = []
+    nodes = []
+    for key, filename in FILES.items():
+        documents.append(PublicSampleDocument(
+            upload_id=key, filename=filename,
+            page_preview_url=f"/api/v1/public/sample/uploads/{key}/preview",
+        ))
+        for number, page in enumerate(pages[filename], 1):
+            nodes.append({
+                "concept": {"id": f"{key}-{number}", "name": page["title"], "description": page["text"],
+                            "document_name": filename, "upload_id": key, "page_number": number,
+                            "page_numbers": [number]},
+                "related_concepts": [], "prerequisites": [], "relationships": [],
+            })
+    by_name = {node["concept"]["name"]: node for node in nodes}
+    # Explicit prerequisite order taught in web-foundations, page 1.
+    for before, after in (("HTTP", "TLS"), ("TLS", "HTTPS")):
+        source, target = by_name[before]["concept"], by_name[after]["concept"]
+        by_name[after]["prerequisites"].append(source)
+        by_name[after]["related_concepts"].append(source)
+        by_name[after]["relationships"].append({
+            "source": source["id"], "target": target["id"], "type": "PREREQUISITE_OF",
+            "direction": "outgoing", "document_name": FILES["web-foundations"], "page_number": 1,
+        })
     return PublicSampleResponse(
-        course_id=context.course.id,
-        course_name=context.course.display_name,
-        graph_status=context.graph_status,
-        documents=[
-            PublicSampleDocument(
-                upload_id=document.upload_id,
-                filename=document.original_filename,
-                page_preview_url=(
-                    f"/api/v1/public/sample/uploads/{document.upload_id}/preview"
-                ),
-            )
-            for document in context.documents
-        ],
-        graph_context=graph.concepts,
-        graph_metadata=graph.metadata,
+        course_id="computing-v1", course_name="Computing Foundations", graph_status="GRAPH_READY",
+        documents=documents, graph_context=nodes,
+        graph_metadata={"filter_reason": "public_sample", "graph_status": "GRAPH_READY",
+                        "total_nodes": len(nodes), "displayed_nodes": len(nodes),
+                        "total_edges": 2, "displayed_edges": 2, "provenance": manifest["provenance"]},
     )
 
 
@@ -129,19 +100,15 @@ async def preview_public_sample_upload(
     request: Request,
     response: Response,
     range_header: str | None = Header(default=None, alias="Range"),
-    db: AsyncSession = Depends(get_postgres_session),
 ) -> Response:
     await _apply_public_rate_limit(request, response)
-    try:
-        filename, content = await public_cache.get(
-            f"pdf:{upload_id}", settings.public_sample_cache_seconds, lambda: _load_sample_pdf(db, upload_id))
-    except ObjectNotFoundError as exc:
-        raise HTTPException(status_code=404, detail="Sample PDF is no longer available.") from exc
-    except ObjectStorageError as exc:
-        raise HTTPException(
-            status_code=503,
-            detail="Sample PDF storage is temporarily unavailable.",
-        ) from exc
+    filename = FILES.get(upload_id)
+    if not filename:
+        raise HTTPException(status_code=404, detail="Sample document not found.")
+    content = await public_cache.get(
+        f"pdf:{upload_id}", settings.public_sample_cache_seconds,
+        lambda: asyncio.to_thread((SAMPLE / filename).read_bytes),
+    )
     pdf_response = build_pdf_response(content, filename, range_header)
     pdf_response.headers.update(
         {
@@ -150,12 +117,3 @@ async def preview_public_sample_upload(
         }
     )
     return pdf_response
-
-
-async def _load_sample_pdf(db: AsyncSession, upload_id: str) -> tuple[str, bytes]:
-    context = await _get_sample_context(db)
-    document = next((item for item in context.documents if item.upload_id == upload_id), None)
-    if document is None:
-        raise HTTPException(status_code=404, detail="Sample document not found.")
-    content = await asyncio.to_thread(storage_service.get_bytes, document.storage_key)
-    return document.original_filename, content

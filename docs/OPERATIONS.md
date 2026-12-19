@@ -46,7 +46,7 @@ Do not commit .env or paste credentials into an issue, screenshot, README, or VI
 
 1. Provision the backing services and private PDF bucket. Set the Blueprint's secret values in Render, including DATABASE_URL, QDRANT_*, NEO4J_*, S3_*, GROQ_API_KEY, optional GEMINI_API_KEY, COHERE_API_KEY, and a long DEMO_ACCESS_TOKEN.
 2. Set ALLOWED_ORIGINS to the exact frontend origin and VITE_API_BASE_URL to the deployed API base. Never expose a backend secret as a frontend environment variable.
-3. Configure PUBLIC_SAMPLE_COURSE_ID to an existing READY course after uploading its sample PDF. Confirm [readiness](https://conceptgraph-api.onrender.com/api/v1/ready), the public preview, one protected upload, citations, and deletion.
+3. The public preview uses only bundled Computing Foundations files. Keep PUBLIC_SAMPLE_COURSE_ID unchanged for existing retention exemptions. It no longer publishes a course. Confirm [readiness](https://conceptgraph-api.onrender.com/api/v1/ready), the public preview, one protected upload, citations, and deletion.
 4. Back up PostgreSQL before a rollout. The API applies additive, idempotent schema changes at startup; roll back the image first, without deleting stored PDFs, vectors, or graph data.
 
 The Render API uses a low-memory hosted inference profile. Free plans and provider quotas can change or pause; this deployment is not an uptime or cost SLA. See the [engineering handbook](../ENGINEERING_HANDBOOK.md) for implementation invariants and the [Blueprint](../render.yaml) for exact service settings.
@@ -135,3 +135,30 @@ docker compose config -q
 ~~~
 
 [GitHub Actions](../.github/workflows/ci.yml) runs the backend and frontend checks on repository changes. The tests concentrate on failure boundaries: OCR, graph validation, empty/partial graphs, provider errors and failover, durable processing, auth/session verification, citation links, and deletion.
+
+### Query latency and delivery
+
+The reviewer workspace requests `application/x-ndjson` from the existing authenticated
+`POST /api/v1/query`. JSON clients keep the original response. A stream reports
+progress, then sends result metadata (including sources), verified answer chunks and
+a final `done` event. The client discards an interrupted answer. A failure after
+headers arrive is an error event. Never retry a failed stream automatically since
+the request may already have consumed provider quota. Generation and citation
+checks finish before the first text chunk is released.
+
+Inspect `graph_metadata.timings` in a reviewer response. Durations overlap.
+The provider budget includes connection acquisition, advisory locking, admission
+and commit. The acquisition and lock timer is part of it. Vector time includes
+the remaining identifier wait, Qdrant embedding budget, search wall time and
+prerequisite lookup. Hosted embedding runs inside dense search. Compare
+`cohere_call_ms` with `cohere_budget_ms`, attempt count and window count.
+Groq vendor 429s include numeric retry and remaining budget hints when supplied.
+Missing hints do not identify which vendor limit was reached.
+
+Each API process keeps up to 32 accepted evidence sets for 60 seconds (256 KiB
+maximum each). Check `graph_metadata.evidence_cache_hit`. Every request resolves
+the current READY scope and keys on the exact question, mode, course and upload
+versions. Changed tasks or document updates invalidate reuse. Refusals and
+degraded retrieval are skipped. No generated answer is reused. A cache hit still
+consumes generation quota. Changes made directly to external indexes without a
+document update can take up to the cache lifetime to appear.

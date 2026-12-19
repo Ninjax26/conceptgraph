@@ -26,12 +26,13 @@ const EVIDENCE_LABEL: Record<QueryResponse["confidence"]["level"], { label: stri
 };
 
 export function ResultView({
-  response, question, isLoading, loadingMode, error, onRetry, sources, activeCitation, onCitation, course, starters, onStarter,
+  response, question, isLoading, loadingMode, queryStage, error, onRetry, sources, activeCitation, onCitation, course, starters, onStarter,
 }: {
   response: QueryResponse | null;
   question: string;
   isLoading: boolean;
   loadingMode: RetrievalMode;
+  queryStage?: string;
   error: string | null;
   onRetry: () => void;
   sources: EvidenceSource[];
@@ -41,7 +42,7 @@ export function ResultView({
   starters: string[];
   onStarter: (text: string) => void;
 }): JSX.Element {
-  if (isLoading) return <LoadingState question={question} mode={loadingMode} />;
+  if (isLoading && !response) return <LoadingState stage={queryStage} question={question} mode={loadingMode} />;
   if (error && !response) return <ErrorState error={error} onRetry={onRetry} />;
   if (!response) return <WelcomeState course={course} starters={starters} onStarter={onStarter} />;
 
@@ -178,13 +179,13 @@ function Diagnostics({ response }: { response: QueryResponse }): JSX.Element {
   );
 }
 
-function LoadingState({ question, mode }: { question: string; mode: RetrievalMode }): JSX.Element {
+function LoadingState({ question, mode, stage }: { stage?: string; question: string; mode: RetrievalMode }): JSX.Element {
   return (
     <div className="mx-auto w-full max-w-[46rem] px-5 pt-7 sm:px-8" aria-busy="true">
       <h2 className="text-[22px] font-semibold leading-snug tracking-[-0.015em] text-ink-secondary sm:text-[24px]">{question}</h2>
       <div role="status" className="mt-4 flex items-center gap-2 text-meta text-ink-muted">
         <Sparkles className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-        Retrieving evidence with {MODE_LABEL[mode].toLowerCase()}, then writing a cited answer…
+        {stage || `Retrieving evidence with ${MODE_LABEL[mode].toLowerCase()}…`}
       </div>
       <IndeterminateBar className="mt-3" label="Answer in progress" />
       <div className="mt-6 space-y-3" aria-hidden="true">

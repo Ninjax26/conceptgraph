@@ -65,6 +65,7 @@ export default function Dashboard(): JSX.Element {
   const requestVersion = useRef(0);
   const [answeredQuestion, setAnsweredQuestion] = useState("");
   const [answeredMode, setAnsweredMode] = useState<RetrievalMode>("two_hop");
+  const [queryStage, setQueryStage] = useState("");
   const [pendingQuestion, setPendingQuestion] = useState("");
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [uploadJobs, setUploadJobs] = useState<UploadJob[]>([]);
@@ -359,11 +360,21 @@ export default function Dashboard(): JSX.Element {
     setQueryError(null);
     setResponse(null);
     setActiveCitation(null);
+    setQueryStage("");
     setPendingQuestion(submittedQuestion);
     setNarrowTab("answer");
     const version = ++requestVersion.current;
     try {
-      const result = await sendQuery(submittedQuestion, courseId.trim(), mode);
+      const result = await sendQuery(submittedQuestion, courseId.trim(), mode, {
+        stage(label) {
+          if (version === requestVersion.current) setQueryStage(label);
+        },
+        answer(partial) {
+          if (version !== requestVersion.current) return;
+          setAnsweredQuestion(submittedQuestion);
+          setResponse(partial);
+        },
+      });
       if (version !== requestVersion.current) return;
       setResponse(result);
       setAnsweredQuestion(submittedQuestion);
@@ -372,6 +383,7 @@ export default function Dashboard(): JSX.Element {
       void getProviderStatus().then(setProviderStatus).catch(() => undefined);
     } catch (requestError) {
       if (version !== requestVersion.current) return;
+      setResponse(null);
       setQueryError(requestError instanceof Error ? requestError.message : "Unable to resolve the query.");
     } finally {
       if (version === requestVersion.current) setIsLoading(false);
@@ -540,6 +552,7 @@ export default function Dashboard(): JSX.Element {
         question={response ? answeredQuestion : pendingQuestion}
         isLoading={isLoading}
         loadingMode={retrievalMode}
+        queryStage={queryStage}
         error={queryError}
         onRetry={() => void runQuery(pendingQuestion || question.trim(), retrievalMode)}
         sources={evidenceSources}

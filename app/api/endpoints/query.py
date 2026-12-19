@@ -1,13 +1,19 @@
+import asyncio
+import json
 import logging
+import re
 import time
 from functools import lru_cache
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import StreamingResponse
+from fastapi import APIRouter, Header, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.exceptions import LLMConfigurationError
+from app.services.query_profile import profile_query
+from app.services.evidence_cache import evidence_cache, scope_key
 from app.services.rag_service import RetrievalMode, RetrievalService
 from app.services.rerank_service import RerankService
 from app.services.synthesis_service import SynthesisService
@@ -69,19 +75,63 @@ def get_synthesis_service() -> SynthesisService:
 
 
 @router.post("/query", response_model=QueryResponse)
-async def query_conceptgraph(
+async def query_endpoint(
     request: QueryRequest,
     retrieval_service: RetrievalService = Depends(get_retrieval_service),
     db: AsyncSession = Depends(get_postgres_session),
-) -> QueryResponse:
-    query_started = time.perf_counter()
-    try:
-        course_context = await CourseService().get_ready_context(db, request.course_id)
-    except CourseNotFoundError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-    except CourseNotReadyError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    accept: str = Header(default=""),
+):
+    if "application/x-ndjson" not in accept:
+        return await query_conceptgraph(request, retrieval_service, db)
+    return StreamingResponse(
+        stream_query(request, retrieval_service, db), media_type="application/x-ndjson",
+        headers={"Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no"},
+    )
 
+
+def _line(**event):
+    return json.dumps(event, ensure_ascii=False) + "\n"
+
+
+async def stream_query(request, retrieval_service, db):
+    events = asyncio.Queue()
+
+    async def run():
+        try:
+            result = await query_conceptgraph(request, retrieval_service, db, events.put_nowait)
+            events.put_nowait(result)
+        except HTTPException as exc:
+            events.put_nowait(exc)
+        except Exception:
+            logger.exception("Query stream failed")
+            events.put_nowait(HTTPException(500, "The query could not be completed."))
+
+    yield _line(stage="resolving")
+    task = asyncio.create_task(run())
+    try:
+        while True:
+            event = await events.get()
+            if isinstance(event, HTTPException):
+                yield _line(error=event.detail, status=event.status_code)
+                return
+            if isinstance(event, QueryResponse):
+                # The answer contract requires the entire draft. Never stream
+                # raw model tokens or an answer that might still be replaced.
+                payload = event.model_dump(mode="json")
+                answer = payload.pop("answer")
+                yield _line(result=payload)
+                for part in re.split(r"(?<=\])(?=\s)", answer):
+                    if part:
+                        yield _line(text=part)
+                yield _line(done=True)
+                return
+            yield _line(stage=event)
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+
+async def _select_evidence(request, retrieval_service, course_context, progress):
     retrieval_started = time.perf_counter()
     try:
         retrieval_result = await retrieval_service.retrieve(
@@ -96,7 +146,6 @@ async def query_conceptgraph(
             detail="Course retrieval is temporarily unavailable. Please try again.",
         ) from exc
     timings = retrieval_result["graph_metadata"].setdefault("timings", {})
-    timings["course_resolution_ms"] = round((retrieval_started - query_started) * 1000, 2)
     timings["retrieval_total_ms"] = round((time.perf_counter() - retrieval_started) * 1000, 2)
     if not retrieval_result["chunks"]:
         raise HTTPException(
@@ -107,6 +156,7 @@ async def query_conceptgraph(
             ),
         )
 
+    progress("ranking")
     rerank_service = get_rerank_service()
     rerank_started = time.perf_counter()
     try:
@@ -151,6 +201,40 @@ async def query_conceptgraph(
         sources, confidence = [], {"level": "insufficient", "score": 0.0, "evidence_count": 0, "reason": clause_reason}
     timings["rerank_ms"] = round(primary_rerank_ms + graph_rerank_ms, 2)
     timings["evidence_ms"] = round((time.perf_counter() - evidence_started) * 1000 - graph_rerank_ms, 2)
+    return retrieval_result, sources, confidence
+
+
+async def query_conceptgraph(request, retrieval_service, db, progress=lambda stage: None):
+    with profile_query() as profile:
+        result = await _answer(request, retrieval_service, db, progress, profile)
+        result.graph_metadata["timings"].update(profile)
+        return result
+
+
+async def _answer(request, retrieval_service, db, progress, profile):
+    query_started = time.perf_counter()
+    try:
+        course_context = await CourseService().get_ready_context(db, request.course_id)
+    except CourseNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except CourseNotReadyError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    course_ms = round((time.perf_counter() - query_started) * 1000, 2)
+    progress("retrieving")
+    key = scope_key(course_context, request.question, request.retrieval_mode)
+    cached = evidence_cache.get(key)
+    if cached is None:
+        retrieval_result, sources, confidence = await _select_evidence(
+            request, retrieval_service, course_context, progress)
+        evidence_cache.put(key, course_context, retrieval_result, sources, confidence, profile)
+    else:
+        retrieval_result, sources, confidence = cached
+        retrieval_result["graph_metadata"]["timings"] = dict.fromkeys(
+            ("retrieval_total_ms", "rerank_ms", "evidence_ms", "vector_ms", "graph_ms"), 0.0)
+    retrieval_result["graph_metadata"]["evidence_cache_hit"] = cached is not None
+    timings = retrieval_result["graph_metadata"]["timings"]
+    timings["course_resolution_ms"] = course_ms
     timings["generation_ms"] = 0.0
     if not sources:
         timings["query_processing_ms"] = round((time.perf_counter() - query_started) * 1000, 2)
@@ -162,6 +246,7 @@ async def query_conceptgraph(
             confidence=confidence,
             generation_metadata=GenerationMetadata(provider_used="not_attempted"),
         )
+    progress("generating")
     synthesis_service = get_synthesis_service()
     generation_started = time.perf_counter()
     try:

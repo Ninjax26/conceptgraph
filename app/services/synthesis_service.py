@@ -26,7 +26,8 @@ from app.services.answer_contract import REFUSAL_TEXT, answer_contract_error, ha
 from app.services.retrieval_candidates import EVIDENCE_PASSAGE_LIMIT
 from app.services.cerebras_service import cerebras_service
 from app.services.gemini_service import gemini_service
-from app.services.provider_failover import provider_circuit_breaker
+from app.services.query_profile import record
+from app.services.provider_failover import provider_circuit_breaker, retry_after_seconds
 from app.services.provider_metrics import provider_metrics, record_provider_usage
 from app.services.shared_provider_service import observe_provider_call
 
@@ -180,6 +181,16 @@ class SynthesisService:
                 InternalServerError,
             ) as exc:
                 primary_failure = type(exc).__name__
+                if isinstance(exc, RateLimitError):
+                    record("groq_vendor_429")
+                    headers = getattr(getattr(exc, "response", None), "headers", {})
+                    delay = retry_after_seconds(headers)
+                    if delay is not None:
+                        record("groq_retry_after_ms", delay * 1000)
+                    for kind in ("requests", "tokens"):
+                        remaining = headers.get(f"x-ratelimit-remaining-{kind}")
+                        if remaining and remaining.isdecimal() and len(remaining) <= 12:
+                            record(f"groq_remaining_{kind}", int(remaining))
                 provider_circuit_breaker.block(
                     "groq", settings.llm_failover_cooldown_seconds, exc
                 )

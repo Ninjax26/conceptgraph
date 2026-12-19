@@ -18,6 +18,7 @@ from qdrant_client.models import Document, FieldCondition, Filter, MatchAny, Mat
 from app.core.config import settings
 from app.core.database import neo4j_driver, qdrant_client
 from app.core.probe_cache import SingleFlightCache
+from app.services.query_profile import record
 from app.services.graph_evidence import prerequisite_sources, wants_prerequisites
 from app.services.course_service import ReadyCourseContext
 from app.services.gemini_service import gemini_service
@@ -212,6 +213,7 @@ class RetrievalService:
         retrieval_metadata: dict[str, Any] = {"candidate_limit": top_k}
         vector_started = time.perf_counter()
         identifier_lookup = await identifier_task if identifier_task is not None else None
+        identifier_wait_ms = round((time.perf_counter() - vector_started) * 1000, 2)
         if settings.embedding_provider == "qdrant_cloud" and context.document_ids:
             expanded_query = self._build_expanded_query(
                 question,
@@ -223,6 +225,7 @@ class RetrievalService:
                 operation="query_embedding",
                 estimated_tokens=estimated_reservation(len(expanded_query), "query_embedding"),
             )
+        search_started = time.perf_counter()
         chunks = await asyncio.to_thread(
             self.search_qdrant,
             question,
@@ -234,6 +237,8 @@ class RetrievalService:
             identifier_lookup=identifier_lookup,
             **vector_scope,
         )
+        search_wall_ms = round((time.perf_counter() - search_started) * 1000, 2)
+        prerequisite_started = time.perf_counter()
         prerequisite_chunks: list[dict[str, Any]] = []
         prerequisites = (prerequisite_sources(graph_result.concepts, question)
                          if wants_prerequisites(question) else [])
@@ -247,11 +252,14 @@ class RetrievalService:
                     vector_scope.get("document_tasks"),
                 )
             except Exception:
+                record("graph_passage_failed")
                 logger.warning("Optional prerequisite passage lookup failed; continuing without it")
         graph_result.metadata.setdefault("graph_expansion", {})["prerequisite_passages"] = len(prerequisite_chunks)
         graph_result.metadata.update({
             "candidates": retrieval_metadata,
             "timings": {"graph_ms": graph_ms, "vector_ms": round((time.perf_counter() - vector_started) * 1000, 2),
+                        "identifier_wait_ms": identifier_wait_ms, "search_wall_ms": search_wall_ms,
+                        "prerequisite_lookup_ms": round((time.perf_counter() - prerequisite_started) * 1000, 2),
                         **retrieval_metadata.get("timings", {})},
         })
         return {

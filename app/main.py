@@ -1,5 +1,6 @@
 import asyncio
 import os
+
 from contextlib import asynccontextmanager
 from collections.abc import AsyncGenerator
 
@@ -11,7 +12,7 @@ from app.api.endpoints.extraction_review import router as extraction_review_rout
 from app.api.endpoints.revisions import router as revisions_router
 from app.api.endpoints.auth import router as auth_router
 from app.api.endpoints.ingest import router as ingest_router
-from app.api.endpoints.query import router as query_router
+from app.api.endpoints.query import get_rerank_service, router as query_router
 from app.api.endpoints.public_demo import router as public_demo_router
 from app.core.database import close_database_connections, initialize_database_schema
 from app.core.database import neo4j_driver, postgres_engine, qdrant_client
@@ -19,6 +20,7 @@ from app.core.config import settings
 from app.core.processing_coordinator import processing_coordinator
 from app.core.probe_cache import SingleFlightCache
 from app.core.security import DemoProtectionMiddleware, enforce_public_limit
+from app.services.evidence_cache import evidence_cache
 from app.services.security_service import rate_limit_service
 from app.services.document_processing_service import document_processing_service
 from app.services.demo_retention_service import demo_retention_service
@@ -44,8 +46,10 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         await processing_coordinator.start()
         await demo_retention_service.start()
     try:
-        yield
+        async with get_rerank_service().connection_pool():
+            yield
     finally:
+        evidence_cache.entries.clear()
         await demo_retention_service.stop()
         await processing_coordinator.stop()
         await rate_limit_service.close()

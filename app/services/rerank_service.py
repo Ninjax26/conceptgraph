@@ -1,4 +1,5 @@
 import asyncio
+from contextlib import asynccontextmanager
 from collections.abc import Iterable
 import math
 import re
@@ -13,6 +14,7 @@ from app.services.evidence_facets import comparison_facets, prerequisite_chain, 
 from app.services.citation_service import prepare_evidence
 from app.services.provider_budget_policy import estimated_reservation
 from app.services.provider_metrics import provider_metrics, record_provider_search_units
+from app.services.query_profile import measure, record
 from app.services.shared_provider_service import reserve_provider_request
 
 
@@ -23,6 +25,22 @@ class RerankService:
     def __init__(self, client: httpx.AsyncClient | None = None) -> None:
         self._client = client
         self._model = None
+
+    @asynccontextmanager
+    async def connection_pool(self):
+        """Own the API pool for one lifespan. Injected clients remain caller-owned."""
+        if self._client is not None:
+            yield
+            return
+        async with httpx.AsyncClient(
+            timeout=settings.provider_timeout_seconds,
+            limits=httpx.Limits(max_connections=12, max_keepalive_connections=6, keepalive_expiry=30),
+        ) as client:
+            self._client = client
+            try:
+                yield
+            finally:
+                self._client = None
 
     async def rerank(
         self,
@@ -52,6 +70,7 @@ class RerankService:
                     # Supporting context is optional. Cancellation is a
                     # BaseException and still propagates; metrics retain the
                     # provider's failure classification and owned clients close.
+                    record("supporting_rerank_failed")
                     logger.warning("Optional supporting rerank unavailable (%s)", type(exc).__name__)
             return primary
         groups = [await self._score_with_cohere(facet, chunks) for facet in facets]
@@ -102,13 +121,16 @@ class RerankService:
                     record_provider_search_units(billed_units.get("search_units"))
                 return payload
 
-            payload = await provider_metrics.observe_async(
-                "cohere",
-                "rerank",
-                send_rerank_request,
-                input_characters=len(query) + sum(len(passage) for _, passage in windows),
-                output_characters=0,
-            )
+            record("cohere_attempts")
+            record("cohere_windows", len(windows))
+            with measure("cohere_call"):
+                payload = await provider_metrics.observe_async(
+                    "cohere",
+                    "rerank",
+                    send_rerank_request,
+                    input_characters=len(query) + sum(len(passage) for _, passage in windows),
+                    output_characters=0,
+                )
             results = payload.get("results", [])
         finally:
             if owns_client:
