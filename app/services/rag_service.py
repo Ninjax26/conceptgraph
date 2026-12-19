@@ -19,6 +19,7 @@ from app.core.config import settings
 from app.core.database import neo4j_driver, qdrant_client
 from app.core.probe_cache import SingleFlightCache
 from app.services.query_profile import record
+from app.services.concept_matching import select_anchors
 from app.services.graph_evidence import prerequisite_sources, wants_prerequisites
 from app.services.course_service import ReadyCourseContext
 from app.services.gemini_service import gemini_service
@@ -314,24 +315,29 @@ class RetrievalService:
         mode = RetrievalMode(retrieval_mode)
         if mode.maximum_hops != max_hops:
             raise ValueError("Retrieval mode and graph expansion depth do not match.")
-        generated = self._fallback_cypher(question, max_hops=max_hops)
-        cypher = self._validate_read_only_cypher(generated.cypher)
-        parameters = {
-            **generated.parameters,
-            "question": question,
-            "course_ids": context.graph_course_ids,
-            "document_ids": context.document_ids,
-        }
+        cypher = self._validate_read_only_cypher(self._anchored_cypher(max_hops))
+        version = self._graph_version(context.graph_course_ids, context.document_ids,
+                                      getattr(context, "documents", ()))
 
         async with self.graph_driver.session() as session:
-            result = await session.run(cypher, parameters)
-            # `Result.data()` converts relationships into lossy tuples. Keep
-            # native Record values so relationship endpoints and properties survive.
-            records = [record async for record in result]
+            # Concept names change only with the graph, so they are read once per
+            # graph version; anchors are chosen from names, not descriptions.
+            names = await self._cached_graph_read("concept_names", version, lambda: self._fetch_concept_names(
+                session, context.graph_course_ids, context.document_ids))
+            anchors = select_anchors(question, names)
+            records = []
+            if anchors:
+                result = await session.run(cypher, {
+                    "course_ids": context.graph_course_ids,
+                    "document_ids": context.document_ids,
+                    "anchor_ids": [anchor.concept_id for anchor in anchors],
+                    "anchor_scores": {anchor.concept_id: anchor.score for anchor in anchors},
+                })
+                # `Result.data()` converts relationships into lossy tuples. Keep
+                # native Record values so relationship endpoints and properties survive.
+                records = [record async for record in result]
 
             matched_query_anchor = bool(records)
-            version = self._graph_version(context.graph_course_ids, context.document_ids,
-                                          getattr(context, "documents", ()))
             if not matched_query_anchor:
                 records = await self._cached_graph_read("course_graph", version, lambda: self._fetch_course_graph(
                     session, context.graph_course_ids, context.document_ids))
@@ -756,6 +762,67 @@ class RetrievalService:
         )
 
     @staticmethod
+    def _expansion_cypher(max_hops: int) -> str:
+        """Expand chosen anchor concepts (bound as course, concept, match_score)."""
+        return f"""
+            WITH course, concept, match_score, COLLECT {{
+              MATCH prerequisite_path =
+                (prerequisite:Concept)-[:PREREQUISITE_OF*1..{max_hops}]->(concept)
+              WHERE all(path_node IN nodes(prerequisite_path)
+                WHERE path_node.upload_id IN $document_ids AND (course)-[:CONTAINS]->(path_node))
+              RETURN prerequisite_path LIMIT {settings.graph_display_max_edges + 1}
+            }} AS prerequisite_paths
+            WITH concept, prerequisite_paths, match_score, COLLECT {{
+              MATCH (concept)-[adjacent_relationship]-(adjacent:Concept)
+              WHERE adjacent.upload_id IN $document_ids AND (course)-[:CONTAINS]->(adjacent)
+              RETURN [adjacent, adjacent_relationship] AS pair LIMIT {settings.graph_display_max_edges + 1}
+            }} AS pairs
+            WITH concept, prerequisite_paths[..{settings.graph_display_max_edges}] AS prerequisite_paths, match_score,
+                 size(prerequisite_paths) > {settings.graph_display_max_edges} OR size(pairs) > {settings.graph_display_max_edges} AS traversal_limited,
+                 [pair IN pairs[..{settings.graph_display_max_edges}] | pair[0]] AS adjacent_nodes,
+                 [pair IN pairs[..{settings.graph_display_max_edges}] | pair[1]] AS adjacent_edges
+            RETURN concept,
+                   adjacent_nodes +
+                     reduce(node_acc = [], path IN prerequisite_paths |
+                       node_acc + nodes(path)[0..-1]) AS related_concepts,
+                   adjacent_edges +
+                     reduce(edge_acc = [], path IN prerequisite_paths |
+                       edge_acc + relationships(path)) AS relationships,
+                   match_score, traversal_limited
+            ORDER BY match_score DESC, concept.name
+            LIMIT 5
+            """
+
+    @staticmethod
+    def _anchored_cypher(max_hops: int) -> str:
+        """Expand anchors chosen by concept_matching.select_anchors."""
+        if max_hops not in {1, 2}:
+            raise ValueError("Graph retrieval supports only one-hop or two-hop expansion.")
+        return f"""
+            MATCH (course:Course)-[:CONTAINS]->(concept:Concept)
+            WHERE course.id IN $course_ids
+              AND concept.upload_id IN $document_ids
+              AND concept.id IN $anchor_ids
+            WITH course, concept, $anchor_scores[concept.id] AS match_score
+            ORDER BY match_score DESC, concept.name, concept.id
+            LIMIT 5
+{RetrievalService._expansion_cypher(max_hops)}"""
+
+    @staticmethod
+    async def _fetch_concept_names(session, course_ids: list[str], document_ids: list[str]) -> list[tuple[str, str]]:
+        result = await session.run(
+            """
+            MATCH (course:Course)-[:CONTAINS]->(concept:Concept)
+            WHERE course.id IN $course_ids
+              AND concept.upload_id IN $document_ids
+            RETURN DISTINCT concept.id AS id, concept.name AS name
+            """,
+            course_ids=course_ids,
+            document_ids=document_ids,
+        )
+        return [(str(record["id"]), str(record["name"] or "")) async for record in result]
+
+    @staticmethod
     def _fallback_cypher(
         question: str,
         *,
@@ -787,33 +854,7 @@ class RetrievalService:
             WHERE match_score > 0
             ORDER BY match_score DESC, concept.name, concept.id
             LIMIT 5
-            WITH course, concept, match_score, COLLECT {{
-              MATCH prerequisite_path =
-                (prerequisite:Concept)-[:PREREQUISITE_OF*1..{max_hops}]->(concept)
-              WHERE all(path_node IN nodes(prerequisite_path)
-                WHERE path_node.upload_id IN $document_ids AND (course)-[:CONTAINS]->(path_node))
-              RETURN prerequisite_path LIMIT {settings.graph_display_max_edges + 1}
-            }} AS prerequisite_paths
-            WITH concept, prerequisite_paths, match_score, COLLECT {{
-              MATCH (concept)-[adjacent_relationship]-(adjacent:Concept)
-              WHERE adjacent.upload_id IN $document_ids AND (course)-[:CONTAINS]->(adjacent)
-              RETURN [adjacent, adjacent_relationship] AS pair LIMIT {settings.graph_display_max_edges + 1}
-            }} AS pairs
-            WITH concept, prerequisite_paths[..{settings.graph_display_max_edges}] AS prerequisite_paths, match_score,
-                 size(prerequisite_paths) > {settings.graph_display_max_edges} OR size(pairs) > {settings.graph_display_max_edges} AS traversal_limited,
-                 [pair IN pairs[..{settings.graph_display_max_edges}] | pair[0]] AS adjacent_nodes,
-                 [pair IN pairs[..{settings.graph_display_max_edges}] | pair[1]] AS adjacent_edges
-            RETURN concept,
-                   adjacent_nodes +
-                     reduce(node_acc = [], path IN prerequisite_paths |
-                       node_acc + nodes(path)[0..-1]) AS related_concepts,
-                   adjacent_edges +
-                     reduce(edge_acc = [], path IN prerequisite_paths |
-                       edge_acc + relationships(path)) AS relationships,
-                   match_score, traversal_limited
-            ORDER BY match_score DESC, concept.name
-            LIMIT 5
-            """,
+{RetrievalService._expansion_cypher(max_hops)}""",
             parameters={"terms": terms or [question.lower()]},
         )
 
