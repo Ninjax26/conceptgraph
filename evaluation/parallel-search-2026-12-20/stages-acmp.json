@@ -1,0 +1,692 @@
+[
+  {
+    "fixture": "p4-before-acmp",
+    "dataset": "Held-out concept-matching questions, computing corpus v1",
+    "graph_source": "Authored reference graph (first three lessons in each PDF form a prerequisite chain). Controls extraction quality; does not measure LLM extraction.",
+    "git_head": "c93a457bb9968105a6dc0c865e81f4d490706733",
+    "dataset_sha256": "05e3e7bbb0487f2681f75e6317b6fef2626edd2aa201b45eac509d5858c431b4",
+    "modes": {
+      "vector_only": {
+        "supported": 6,
+        "unsupported": 1,
+        "complete": {
+          "raw_retrieval": 6,
+          "reranked_retrieval": 6,
+          "accepted_evidence": 6
+        },
+        "page_recall": {
+          "raw_retrieval": 1.0,
+          "reranked_retrieval": 1.0,
+          "accepted_evidence": 1.0
+        },
+        "phrases": [
+          6,
+          6
+        ],
+        "false_refusals": 0,
+        "admitted_unsupported": [
+          "b07"
+        ],
+        "homonym_cited": [],
+        "first_loss": {
+          "complete": 6,
+          "admitted_unsupported": 1
+        },
+        "cases": {
+          "b01": "complete",
+          "b02": "complete",
+          "b03": "complete",
+          "b04": "complete",
+          "b05": "complete",
+          "b06": "complete",
+          "b07": "admitted_unsupported"
+        },
+        "by_category": {
+          "shared_word": {
+            "n": 6,
+            "raw_retrieval": 6,
+            "reranked_retrieval": 6,
+            "accepted_evidence": 6,
+            "phrases_found": 6,
+            "phrases_total": 6,
+            "homonym_cited": 0
+          },
+          "unsupported": {
+            "n": 1,
+            "refused": 0,
+            "homonym_cited": 0
+          }
+        },
+        "repeats": 1,
+        "final_complete_by_repeat": {
+          "mean": 6,
+          "min": 6,
+          "max": 6,
+          "repeats": 1
+        },
+        "mrr_at_5": {
+          "raw_retrieval": 1.0,
+          "reranked_retrieval": 1.0
+        },
+        "latency_p50_ms": {
+          "mean": 365.0,
+          "min": 365.0,
+          "max": 365.0,
+          "repeats": 1
+        },
+        "latency_p95_ms": {
+          "mean": 454.0,
+          "min": 454.0,
+          "max": 454.0,
+          "repeats": 1
+        },
+        "stage_p50_ms": {
+          "graph_ms": {
+            "mean": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "repeats": 1
+          },
+          "vector_ms": {
+            "mean": 22.7,
+            "min": 22.7,
+            "max": 22.7,
+            "repeats": 1
+          },
+          "retrieve_ms": {
+            "mean": 22.9,
+            "min": 22.9,
+            "max": 22.9,
+            "repeats": 1
+          },
+          "rerank_ms": {
+            "mean": 340.5,
+            "min": 340.5,
+            "max": 340.5,
+            "repeats": 1
+          },
+          "evidence_ms": {
+            "mean": 0.3,
+            "min": 0.3,
+            "max": 0.3,
+            "repeats": 1
+          }
+        },
+        "latency_p50_s": 0.365,
+        "latency_p95_s": 0.454,
+        "mean_candidates": 10,
+        "rerank_calls": 7,
+        "prerequisite_lookups": 0
+      },
+      "one_hop": {
+        "supported": 6,
+        "unsupported": 1,
+        "complete": {
+          "raw_retrieval": 6,
+          "reranked_retrieval": 6,
+          "accepted_evidence": 6
+        },
+        "page_recall": {
+          "raw_retrieval": 1.0,
+          "reranked_retrieval": 1.0,
+          "accepted_evidence": 1.0
+        },
+        "phrases": [
+          6,
+          6
+        ],
+        "false_refusals": 0,
+        "admitted_unsupported": [
+          "b07"
+        ],
+        "homonym_cited": [],
+        "first_loss": {
+          "complete": 6,
+          "admitted_unsupported": 1
+        },
+        "cases": {
+          "b01": "complete",
+          "b02": "complete",
+          "b03": "complete",
+          "b04": "complete",
+          "b05": "complete",
+          "b06": "complete",
+          "b07": "admitted_unsupported"
+        },
+        "by_category": {
+          "shared_word": {
+            "n": 6,
+            "raw_retrieval": 6,
+            "reranked_retrieval": 6,
+            "accepted_evidence": 6,
+            "phrases_found": 6,
+            "phrases_total": 6,
+            "homonym_cited": 0
+          },
+          "unsupported": {
+            "n": 1,
+            "refused": 0,
+            "homonym_cited": 0
+          }
+        },
+        "repeats": 1,
+        "final_complete_by_repeat": {
+          "mean": 6,
+          "min": 6,
+          "max": 6,
+          "repeats": 1
+        },
+        "mrr_at_5": {
+          "raw_retrieval": 1.0,
+          "reranked_retrieval": 1.0
+        },
+        "latency_p50_ms": {
+          "mean": 369.0,
+          "min": 369.0,
+          "max": 369.0,
+          "repeats": 1
+        },
+        "latency_p95_ms": {
+          "mean": 505.0,
+          "min": 505.0,
+          "max": 505.0,
+          "repeats": 1
+        },
+        "stage_p50_ms": {
+          "graph_ms": {
+            "mean": 7.6,
+            "min": 7.6,
+            "max": 7.6,
+            "repeats": 1
+          },
+          "vector_ms": {
+            "mean": 23.4,
+            "min": 23.4,
+            "max": 23.4,
+            "repeats": 1
+          },
+          "retrieve_ms": {
+            "mean": 30.9,
+            "min": 30.9,
+            "max": 30.9,
+            "repeats": 1
+          },
+          "rerank_ms": {
+            "mean": 330.2,
+            "min": 330.2,
+            "max": 330.2,
+            "repeats": 1
+          },
+          "evidence_ms": {
+            "mean": 0.3,
+            "min": 0.3,
+            "max": 0.3,
+            "repeats": 1
+          }
+        },
+        "latency_p50_s": 0.369,
+        "latency_p95_s": 0.505,
+        "mean_candidates": 10,
+        "rerank_calls": 7,
+        "prerequisite_lookups": 0
+      },
+      "two_hop": {
+        "supported": 6,
+        "unsupported": 1,
+        "complete": {
+          "raw_retrieval": 6,
+          "reranked_retrieval": 6,
+          "accepted_evidence": 6
+        },
+        "page_recall": {
+          "raw_retrieval": 1.0,
+          "reranked_retrieval": 1.0,
+          "accepted_evidence": 1.0
+        },
+        "phrases": [
+          6,
+          6
+        ],
+        "false_refusals": 0,
+        "admitted_unsupported": [
+          "b07"
+        ],
+        "homonym_cited": [],
+        "first_loss": {
+          "complete": 6,
+          "admitted_unsupported": 1
+        },
+        "cases": {
+          "b01": "complete",
+          "b02": "complete",
+          "b03": "complete",
+          "b04": "complete",
+          "b05": "complete",
+          "b06": "complete",
+          "b07": "admitted_unsupported"
+        },
+        "by_category": {
+          "shared_word": {
+            "n": 6,
+            "raw_retrieval": 6,
+            "reranked_retrieval": 6,
+            "accepted_evidence": 6,
+            "phrases_found": 6,
+            "phrases_total": 6,
+            "homonym_cited": 0
+          },
+          "unsupported": {
+            "n": 1,
+            "refused": 0,
+            "homonym_cited": 0
+          }
+        },
+        "repeats": 1,
+        "final_complete_by_repeat": {
+          "mean": 6,
+          "min": 6,
+          "max": 6,
+          "repeats": 1
+        },
+        "mrr_at_5": {
+          "raw_retrieval": 1.0,
+          "reranked_retrieval": 1.0
+        },
+        "latency_p50_ms": {
+          "mean": 365.0,
+          "min": 365.0,
+          "max": 365.0,
+          "repeats": 1
+        },
+        "latency_p95_ms": {
+          "mean": 512.0,
+          "min": 512.0,
+          "max": 512.0,
+          "repeats": 1
+        },
+        "stage_p50_ms": {
+          "graph_ms": {
+            "mean": 7.1,
+            "min": 7.1,
+            "max": 7.1,
+            "repeats": 1
+          },
+          "vector_ms": {
+            "mean": 25.1,
+            "min": 25.1,
+            "max": 25.1,
+            "repeats": 1
+          },
+          "retrieve_ms": {
+            "mean": 32.0,
+            "min": 32.0,
+            "max": 32.0,
+            "repeats": 1
+          },
+          "rerank_ms": {
+            "mean": 331.9,
+            "min": 331.9,
+            "max": 331.9,
+            "repeats": 1
+          },
+          "evidence_ms": {
+            "mean": 0.3,
+            "min": 0.3,
+            "max": 0.3,
+            "repeats": 1
+          }
+        },
+        "latency_p50_s": 0.365,
+        "latency_p95_s": 0.512,
+        "mean_candidates": 10,
+        "rerank_calls": 7,
+        "prerequisite_lookups": 0
+      }
+    }
+  },
+  {
+    "fixture": "p4-after-acmp",
+    "dataset": "Held-out concept-matching questions, computing corpus v1",
+    "graph_source": "Authored reference graph (first three lessons in each PDF form a prerequisite chain). Controls extraction quality; does not measure LLM extraction.",
+    "git_head": "c93a457bb9968105a6dc0c865e81f4d490706733",
+    "dataset_sha256": "05e3e7bbb0487f2681f75e6317b6fef2626edd2aa201b45eac509d5858c431b4",
+    "modes": {
+      "vector_only": {
+        "supported": 6,
+        "unsupported": 1,
+        "complete": {
+          "raw_retrieval": 6,
+          "reranked_retrieval": 6,
+          "accepted_evidence": 6
+        },
+        "page_recall": {
+          "raw_retrieval": 1.0,
+          "reranked_retrieval": 1.0,
+          "accepted_evidence": 1.0
+        },
+        "phrases": [
+          6,
+          6
+        ],
+        "false_refusals": 0,
+        "admitted_unsupported": [
+          "b07"
+        ],
+        "homonym_cited": [],
+        "first_loss": {
+          "complete": 6,
+          "admitted_unsupported": 1
+        },
+        "cases": {
+          "b01": "complete",
+          "b02": "complete",
+          "b03": "complete",
+          "b04": "complete",
+          "b05": "complete",
+          "b06": "complete",
+          "b07": "admitted_unsupported"
+        },
+        "by_category": {
+          "shared_word": {
+            "n": 6,
+            "raw_retrieval": 6,
+            "reranked_retrieval": 6,
+            "accepted_evidence": 6,
+            "phrases_found": 6,
+            "phrases_total": 6,
+            "homonym_cited": 0
+          },
+          "unsupported": {
+            "n": 1,
+            "refused": 0,
+            "homonym_cited": 0
+          }
+        },
+        "repeats": 1,
+        "final_complete_by_repeat": {
+          "mean": 6,
+          "min": 6,
+          "max": 6,
+          "repeats": 1
+        },
+        "mrr_at_5": {
+          "raw_retrieval": 1.0,
+          "reranked_retrieval": 1.0
+        },
+        "latency_p50_ms": {
+          "mean": 322.0,
+          "min": 322.0,
+          "max": 322.0,
+          "repeats": 1
+        },
+        "latency_p95_ms": {
+          "mean": 335.0,
+          "min": 335.0,
+          "max": 335.0,
+          "repeats": 1
+        },
+        "stage_p50_ms": {
+          "graph_ms": {
+            "mean": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "repeats": 1
+          },
+          "vector_ms": {
+            "mean": 19.1,
+            "min": 19.1,
+            "max": 19.1,
+            "repeats": 1
+          },
+          "retrieve_ms": {
+            "mean": 19.1,
+            "min": 19.1,
+            "max": 19.1,
+            "repeats": 1
+          },
+          "rerank_ms": {
+            "mean": 300.1,
+            "min": 300.1,
+            "max": 300.1,
+            "repeats": 1
+          },
+          "evidence_ms": {
+            "mean": 0.2,
+            "min": 0.2,
+            "max": 0.2,
+            "repeats": 1
+          }
+        },
+        "latency_p50_s": 0.322,
+        "latency_p95_s": 0.335,
+        "mean_candidates": 10,
+        "rerank_calls": 7,
+        "prerequisite_lookups": 0
+      },
+      "one_hop": {
+        "supported": 6,
+        "unsupported": 1,
+        "complete": {
+          "raw_retrieval": 6,
+          "reranked_retrieval": 6,
+          "accepted_evidence": 6
+        },
+        "page_recall": {
+          "raw_retrieval": 1.0,
+          "reranked_retrieval": 1.0,
+          "accepted_evidence": 1.0
+        },
+        "phrases": [
+          6,
+          6
+        ],
+        "false_refusals": 0,
+        "admitted_unsupported": [
+          "b07"
+        ],
+        "homonym_cited": [],
+        "first_loss": {
+          "complete": 6,
+          "admitted_unsupported": 1
+        },
+        "cases": {
+          "b01": "complete",
+          "b02": "complete",
+          "b03": "complete",
+          "b04": "complete",
+          "b05": "complete",
+          "b06": "complete",
+          "b07": "admitted_unsupported"
+        },
+        "by_category": {
+          "shared_word": {
+            "n": 6,
+            "raw_retrieval": 6,
+            "reranked_retrieval": 6,
+            "accepted_evidence": 6,
+            "phrases_found": 6,
+            "phrases_total": 6,
+            "homonym_cited": 0
+          },
+          "unsupported": {
+            "n": 1,
+            "refused": 0,
+            "homonym_cited": 0
+          }
+        },
+        "repeats": 1,
+        "final_complete_by_repeat": {
+          "mean": 6,
+          "min": 6,
+          "max": 6,
+          "repeats": 1
+        },
+        "mrr_at_5": {
+          "raw_retrieval": 1.0,
+          "reranked_retrieval": 1.0
+        },
+        "latency_p50_ms": {
+          "mean": 317.0,
+          "min": 317.0,
+          "max": 317.0,
+          "repeats": 1
+        },
+        "latency_p95_ms": {
+          "mean": 349.0,
+          "min": 349.0,
+          "max": 349.0,
+          "repeats": 1
+        },
+        "stage_p50_ms": {
+          "graph_ms": {
+            "mean": 6.3,
+            "min": 6.3,
+            "max": 6.3,
+            "repeats": 1
+          },
+          "vector_ms": {
+            "mean": 17.2,
+            "min": 17.2,
+            "max": 17.2,
+            "repeats": 1
+          },
+          "retrieve_ms": {
+            "mean": 23.3,
+            "min": 23.3,
+            "max": 23.3,
+            "repeats": 1
+          },
+          "rerank_ms": {
+            "mean": 283.9,
+            "min": 283.9,
+            "max": 283.9,
+            "repeats": 1
+          },
+          "evidence_ms": {
+            "mean": 0.3,
+            "min": 0.3,
+            "max": 0.3,
+            "repeats": 1
+          }
+        },
+        "latency_p50_s": 0.317,
+        "latency_p95_s": 0.349,
+        "mean_candidates": 10,
+        "rerank_calls": 7,
+        "prerequisite_lookups": 0
+      },
+      "two_hop": {
+        "supported": 6,
+        "unsupported": 1,
+        "complete": {
+          "raw_retrieval": 6,
+          "reranked_retrieval": 6,
+          "accepted_evidence": 6
+        },
+        "page_recall": {
+          "raw_retrieval": 1.0,
+          "reranked_retrieval": 1.0,
+          "accepted_evidence": 1.0
+        },
+        "phrases": [
+          6,
+          6
+        ],
+        "false_refusals": 0,
+        "admitted_unsupported": [
+          "b07"
+        ],
+        "homonym_cited": [],
+        "first_loss": {
+          "complete": 6,
+          "admitted_unsupported": 1
+        },
+        "cases": {
+          "b01": "complete",
+          "b02": "complete",
+          "b03": "complete",
+          "b04": "complete",
+          "b05": "complete",
+          "b06": "complete",
+          "b07": "admitted_unsupported"
+        },
+        "by_category": {
+          "shared_word": {
+            "n": 6,
+            "raw_retrieval": 6,
+            "reranked_retrieval": 6,
+            "accepted_evidence": 6,
+            "phrases_found": 6,
+            "phrases_total": 6,
+            "homonym_cited": 0
+          },
+          "unsupported": {
+            "n": 1,
+            "refused": 0,
+            "homonym_cited": 0
+          }
+        },
+        "repeats": 1,
+        "final_complete_by_repeat": {
+          "mean": 6,
+          "min": 6,
+          "max": 6,
+          "repeats": 1
+        },
+        "mrr_at_5": {
+          "raw_retrieval": 1.0,
+          "reranked_retrieval": 1.0
+        },
+        "latency_p50_ms": {
+          "mean": 330.0,
+          "min": 330.0,
+          "max": 330.0,
+          "repeats": 1
+        },
+        "latency_p95_ms": {
+          "mean": 421.0,
+          "min": 421.0,
+          "max": 421.0,
+          "repeats": 1
+        },
+        "stage_p50_ms": {
+          "graph_ms": {
+            "mean": 7.7,
+            "min": 7.7,
+            "max": 7.7,
+            "repeats": 1
+          },
+          "vector_ms": {
+            "mean": 17.1,
+            "min": 17.1,
+            "max": 17.1,
+            "repeats": 1
+          },
+          "retrieve_ms": {
+            "mean": 25.0,
+            "min": 25.0,
+            "max": 25.0,
+            "repeats": 1
+          },
+          "rerank_ms": {
+            "mean": 307.2,
+            "min": 307.2,
+            "max": 307.2,
+            "repeats": 1
+          },
+          "evidence_ms": {
+            "mean": 0.3,
+            "min": 0.3,
+            "max": 0.3,
+            "repeats": 1
+          }
+        },
+        "latency_p50_s": 0.33,
+        "latency_p95_s": 0.421,
+        "mean_candidates": 10,
+        "rerank_calls": 7,
+        "prerequisite_lookups": 0
+      }
+    }
+  }
+]

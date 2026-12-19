@@ -33,6 +33,7 @@ class RetrievalModesTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(all(call.kwargs["context"] is context for call in retrieve.await_args_list))
         close.assert_awaited_once()
 
+    @patch("app.services.rag_service.settings.retrieval_graph_query_expansion", True)
     async def test_graph_errors_preserve_vector_evidence_and_report_actual_mode(self):
         for error in (RuntimeError("graph offline"), TimeoutError("graph slow")):
             service = RetrievalService(graph_driver=SimpleNamespace(), vector_client=SimpleNamespace())

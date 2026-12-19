@@ -161,7 +161,27 @@ class RetrievalService:
         # The exact-identifier lookup doesn't depend on the graph: start it now
         # so its round trip overlaps graph retrieval instead of following it.
         identifier_task = None
-        if getattr(context, "document_ids", None):
+        search_task = None
+        search_timing: dict[str, float] = {}
+        retrieval_metadata: dict[str, Any] = {"candidate_limit": top_k}
+        if not settings.retrieval_graph_query_expansion and getattr(context, "document_ids", None):
+            # Without prerequisite names in the query, the dense search no longer
+            # depends on the graph, so it runs alongside graph retrieval.
+            async def plain_search() -> list[Any]:
+                if settings.embedding_provider == "qdrant_cloud":
+                    await reserve_provider_request(
+                        "qdrant_cloud", operation="query_embedding",
+                        estimated_tokens=estimated_reservation(len(question), "query_embedding"),
+                    )
+                started = time.perf_counter()
+                found = await asyncio.to_thread(
+                    self.search_qdrant, question, [], [], context.document_ids, top_k,
+                    metadata=retrieval_metadata, **vector_scope,
+                )
+                search_timing["search_wall_ms"] = round((time.perf_counter() - started) * 1000, 2)
+                return found
+            search_task = asyncio.create_task(plain_search())
+        elif getattr(context, "document_ids", None):
             identifier_task = asyncio.create_task(asyncio.to_thread(
                 self.lookup_identifiers, question,
                 self._vector_scope_filter(context.document_ids, vector_scope.get("document_tasks")), top_k))
@@ -176,8 +196,9 @@ class RetrievalService:
                     ), timeout=5.0,
                 )
             except asyncio.CancelledError:
-                if identifier_task is not None:
-                    identifier_task.cancel()
+                for task in (identifier_task, search_task):
+                    if task is not None:
+                        task.cancel()
                 raise
             except Exception as exc:
                 logger.warning("Graph retrieval unavailable; using vector retrieval", exc_info=True)
@@ -211,11 +232,13 @@ class RetrievalService:
                     "filter_reason": "graph_unavailable",
                 })
         graph_ms = round((time.perf_counter() - graph_started) * 1000, 2)
-        retrieval_metadata: dict[str, Any] = {"candidate_limit": top_k}
         vector_started = time.perf_counter()
         identifier_lookup = await identifier_task if identifier_task is not None else None
         identifier_wait_ms = round((time.perf_counter() - vector_started) * 1000, 2)
-        if settings.embedding_provider == "qdrant_cloud" and context.document_ids:
+        if search_task is not None:
+            chunks = await search_task
+            search_wall_ms = search_timing.get("search_wall_ms", 0.0)
+        elif settings.embedding_provider == "qdrant_cloud" and context.document_ids:
             expanded_query = self._build_expanded_query(
                 question,
                 graph_result.one_hop_prerequisite_names,
@@ -226,19 +249,20 @@ class RetrievalService:
                 operation="query_embedding",
                 estimated_tokens=estimated_reservation(len(expanded_query), "query_embedding"),
             )
-        search_started = time.perf_counter()
-        chunks = await asyncio.to_thread(
-            self.search_qdrant,
-            question,
-            graph_result.one_hop_prerequisite_names,
-            graph_result.two_hop_prerequisite_names,
-            context.document_ids,
-            top_k,
-            metadata=retrieval_metadata,
-            identifier_lookup=identifier_lookup,
-            **vector_scope,
-        )
-        search_wall_ms = round((time.perf_counter() - search_started) * 1000, 2)
+        if search_task is None:
+            search_started = time.perf_counter()
+            chunks = await asyncio.to_thread(
+                self.search_qdrant,
+                question,
+                graph_result.one_hop_prerequisite_names,
+                graph_result.two_hop_prerequisite_names,
+                context.document_ids,
+                top_k,
+                metadata=retrieval_metadata,
+                identifier_lookup=identifier_lookup,
+                **vector_scope,
+            )
+            search_wall_ms = round((time.perf_counter() - search_started) * 1000, 2)
         prerequisite_started = time.perf_counter()
         prerequisite_chunks: list[dict[str, Any]] = []
         prerequisites = (prerequisite_sources(graph_result.concepts, question)

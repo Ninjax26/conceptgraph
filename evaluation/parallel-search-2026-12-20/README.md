@@ -1,0 +1,48 @@
+# Step 4: keyword search (not added) and search alongside the graph (2026-12-20)
+
+## Keyword (BM25) search: no headroom, not added
+
+Before writing code, a held-out set of short exact-term questions was frozen (`questions-keyword-holdout-v1.json`, commit `c93a457`: BGP/OSPF, Anycast, ETag, HttpOnly, B-tree, Dropout, plus 3 unsupported) and run on the scaling benchmark with the graph-dependent course added, at 12, 50 and 100 PDFs.
+
+Current search already ranks the right page **first for every question at every size**: raw MRR@5 1.0, 12/12 complete, 3/3 refused, in all four profiles ([baseline](keyword-holdout-baseline.md)). The benchmark's extra documents are near-identical equipment sheets, unlike the lessons, so rare terms never compete. The remaining misses on other sets need the graph, which keyword search can't supply. Adding BM25 would also require re-indexing production into a new collection with sparse vectors. Revisit with real course PDFs.
+
+## Search alongside the graph lookup: enabled
+
+**Change:** `RETRIEVAL_GRAPH_QUERY_EXPANSION` (now **off** by default). Previously the dense query had graph prerequisite names appended, so it could start only after graph retrieval finished. With it off, the dense search (with its identifier lookup) runs on the plain question at the same time as graph retrieval. Prerequisite passages are still fetched directly by their graph link, as before. Setting it to `true` restores the old behaviour.
+
+### Results (offline, reference graph; main sets 3 repeats with 40 ms simulated per Qdrant/Neo4j call; held-out sets 1 repeat)
+
+| Set | Final complete (vector / one hop / two hops) | Refusals / unsupported admitted | Raw retrieval complete, two hops |
+| --- | --- | --- | --- |
+| Original | 17/17/17 → unchanged | unchanged | 16 → 16 |
+| Graph-dependent | 6/12/18 → unchanged | unchanged | 13 → 12 |
+| Frozen | 12/14/16 → unchanged | unchanged | 15 → 12 |
+| Held-out concept (frozen, computing) | unchanged | unchanged | 6 → 6, 6 → 6 |
+| Held-out prerequisite | 2/4/6 → unchanged | unchanged | 6 → 5 |
+| Held-out graph context | 0/4/4 → unchanged | unchanged | 4 → 3 |
+| Held-out heading, numeric | unchanged | unchanged | unchanged |
+
+Retrieval stage (median, mean of 3 repeats, two hops, 40 ms per call):
+
+| Set | Before | After | Question total before → after |
+| --- | --- | --- | --- |
+| Original | 121.6 ms | 62.9 ms | 417 → 364 ms |
+| Graph-dependent | 151.3 ms | 98.5 ms | 387 → 307 ms |
+| Frozen | 117.5 ms | 60.3 ms | 336 → 240 ms |
+
+In production, where the profile measured graph retrieval at 361 ms before vector retrieval at 1,198 ms, overlapping them should save roughly the graph time on uncached questions; this is an estimate from the request structure, not a production measurement.
+
+### Trade-off
+
+Appending prerequisite names helped raw search reach prerequisite pages (frozen two-hop 15 → 12, prerequisite held-out 6 → 5). Final evidence is unchanged because those pages are fetched by graph link and reranked anyway, but that path now carries the prerequisite cases alone. If an AI-built graph lacks source-chunk provenance for a concept, the old expansion was a fallback; re-check on AI-extracted graphs.
+
+## Reproduce
+
+```bash
+python scripts/evaluate_retrieval_scaling.py --questions evaluation/questions-keyword-holdout-v1.json --fixture-corpus evaluation/course-graph-dependent.json --documents 12 50 100 --output /tmp/kw
+RETRIEVAL_GRAPH_QUERY_EXPANSION=true  python scripts/run_fixture_ablation.py --reference-graph --repeats 3 --simulate-network-ms 40 --course evaluation/course-frozen-v1.json --dataset evaluation/questions-frozen-v1.json --pdf-dir /tmp/pdf-frozen --output /tmp/frozen-before
+RETRIEVAL_GRAPH_QUERY_EXPANSION=false python scripts/run_fixture_ablation.py --reference-graph --repeats 3 --simulate-network-ms 40 --course evaluation/course-frozen-v1.json --dataset evaluation/questions-frozen-v1.json --pdf-dir /tmp/pdf-frozen --output /tmp/frozen-after
+python -m unittest tests.test_retrieval_round_trips
+```
+
+The concept and heading held-out sets live on branch `perf-step1` (Steps 2–3, not yet on `main`) and were run from there.

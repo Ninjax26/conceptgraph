@@ -15,6 +15,7 @@ Each report has a `.md` summary and a `.json` record with methodology, versions 
 | Shared provider limits and concurrent reservations | [budget-reservation-check.md](budget-reservation-check.md) |
 | Fewer network round trips per question | [round-trips-2026-12-20/README.md](round-trips-2026-12-20/README.md) |
 | Concept matching by name and phrase | [concept-matching-2026-12-20/README.md](concept-matching-2026-12-20/README.md) |
+| Keyword search (not added) and search alongside the graph | [parallel-search-2026-12-20/README.md](parallel-search-2026-12-20/README.md) |
 | Retrieval at 10/50/100 PDFs | [retrieval-scaling-current.md](retrieval-scaling-current.md) |
 | Evidence selection improvements | [evidence-selection-phase1.md](evidence-selection-phase1.md), [phase1-integration.md](phase1-integration.md) |
 | Generated answers may not add figures | [answer-figures-2026-11-27/README.md](answer-figures-2026-11-27/README.md) |

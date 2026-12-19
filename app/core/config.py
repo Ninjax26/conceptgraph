@@ -233,6 +233,9 @@ class Settings(BaseSettings):
     )
     cohere_api_key: SecretStr | None = Field(default=None, alias="COHERE_API_KEY")
     retrieval_candidate_limit: int = Field(default=10, ge=1, le=100, alias="RETRIEVAL_CANDIDATE_LIMIT")
+    # Append graph prerequisite names to the dense query. Off runs the dense
+    # search alongside graph retrieval instead of after it.
+    retrieval_graph_query_expansion: bool = Field(default=False, alias="RETRIEVAL_GRAPH_QUERY_EXPANSION")
     retrieval_identifier_lookup: bool = Field(default=True, alias="RETRIEVAL_IDENTIFIER_LOOKUP")
     retrieval_identifier_limit: int = Field(default=10, ge=1, le=30, alias="RETRIEVAL_IDENTIFIER_LIMIT")
     retrieval_verify_identifiers: bool = Field(default=True, alias="RETRIEVAL_VERIFY_IDENTIFIERS")

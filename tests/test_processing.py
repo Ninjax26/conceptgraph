@@ -1937,6 +1937,7 @@ class ProcessingRulesTests(unittest.TestCase):
         self.assertIn("[:PREREQUISITE_OF*1..1]", generated.cypher)
         self.assertNotIn("[:PREREQUISITE_OF*1..2]", generated.cypher)
 
+    @patch("app.services.rag_service.settings.retrieval_graph_query_expansion", True)
     def test_vector_only_ablation_skips_neo4j_and_graph_query_expansion(self):
         service = RetrievalService(
             graph_driver=SimpleNamespace(),
@@ -1970,6 +1971,7 @@ class ProcessingRulesTests(unittest.TestCase):
             result["graph_metadata"]["graph_expansion"]["maximum_hops"], 0
         )
 
+    @patch("app.services.rag_service.settings.retrieval_graph_query_expansion", True)
     def test_one_hop_mode_does_not_pass_two_hop_terms_to_qdrant(self):
         service = RetrievalService(
             graph_driver=SimpleNamespace(),

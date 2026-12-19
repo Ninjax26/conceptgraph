@@ -3,7 +3,7 @@
 import asyncio
 import unittest
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock, Mock, patch
 
 from app.services.rag_service import RetrievalService, UnexpectedResponse
 
@@ -70,6 +70,7 @@ class CollectionCheckTests(unittest.TestCase):
 
 
 class IdentifierOverlapTests(unittest.IsolatedAsyncioTestCase):
+    @patch("app.services.rag_service.settings.retrieval_graph_query_expansion", True)
     async def test_graph_failure_reuses_completed_identifier_lookup(self):
         service = _service()
         finished = asyncio.Event()
@@ -94,6 +95,7 @@ class IdentifierOverlapTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["graph_metadata"]["fallback_reason"], "graph_unavailable")
         self.assertEqual(result["graph_metadata"]["retrieval_mode"], "vector_only")
 
+    @patch("app.services.rag_service.settings.retrieval_graph_query_expansion", True)
     async def test_identifier_lookup_starts_before_graph_retrieval_finishes(self):
         events = []
         service = RetrievalService(graph_driver=SimpleNamespace(), vector_client=SimpleNamespace())
@@ -117,3 +119,33 @@ class IdentifierOverlapTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ParallelSearchTests(unittest.IsolatedAsyncioTestCase):
+    async def _run(self, expansion):
+        from unittest.mock import patch
+        events = []
+        service = RetrievalService(graph_driver=SimpleNamespace(), vector_client=SimpleNamespace())
+
+        def search(question, one_hop, two_hop, *args, **kwargs):
+            events.append(("search", tuple(one_hop)))
+            return []
+
+        async def graph(**_):
+            await asyncio.sleep(0.05)
+            events.append(("graph_done", ()))
+            return SimpleNamespace(concepts=[], one_hop_prerequisite_names=["Routing"], two_hop_prerequisite_names=[],
+                                   cypher="", metadata={})
+        service.lookup_identifiers = lambda *_: ([], [], None, 0.0)
+        service.execute_graph_retrieval = graph
+        service.search_qdrant = search
+        with patch("app.services.rag_service.settings.retrieval_graph_query_expansion", expansion), \
+             patch("app.services.rag_service.settings.embedding_provider", "local"):
+            await service.retrieve("What is a CDN?", _context(), retrieval_mode="one_hop")
+        return events
+
+    async def test_without_expansion_search_overlaps_graph_and_uses_the_plain_question(self):
+        self.assertEqual(await self._run(False), [("search", ()), ("graph_done", ())])
+
+    async def test_with_expansion_search_waits_for_prerequisite_names(self):
+        self.assertEqual(await self._run(True), [("graph_done", ()), ("search", ("Routing",))])
