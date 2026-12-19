@@ -17,6 +17,7 @@ from qdrant_client.models import Document, FieldCondition, Filter, MatchAny, Mat
 
 from app.core.config import settings
 from app.core.database import neo4j_driver, qdrant_client
+from app.core.probe_cache import SingleFlightCache
 from app.services.graph_evidence import prerequisite_sources, wants_prerequisites
 from app.services.course_service import ReadyCourseContext
 from app.services.gemini_service import gemini_service
@@ -115,6 +116,29 @@ class RetrievalService:
         self.vector_client = vector_client
         self.collection_name = settings.qdrant_collection_name
         self._embedding_model = None
+        # Per-question round trips that don't change between questions: whether
+        # the collection exists, and the course graph's totals/visualisation.
+        self._collection_confirmed_at: float | None = None
+        self._graph_cache = SingleFlightCache(max_entries=64)
+
+    COLLECTION_CHECK_TTL_SECONDS = 60.0
+    GRAPH_CACHE_TTL_SECONDS = 120.0
+
+    @staticmethod
+    def _graph_version(course_ids: list[str], document_ids: list[str], documents: Any = ()) -> str:
+        """Identify the graph a course currently serves.
+
+        A new, retried or reprocessed upload changes its task, counts or update
+        time, so the key changes and cached graph reads are not reused.
+        """
+        parts = [",".join(sorted(course_ids)), ",".join(sorted(document_ids))]
+        for document in sorted(documents or (), key=lambda item: str(getattr(item, "upload_id", ""))):
+            parts.append(":".join(str(getattr(document, field, "")) for field in
+                                  ("upload_id", "task_id", "graph_node_count", "graph_edge_count", "updated_at")))
+        return "|".join(parts)
+
+    def _cached_graph_read(self, kind: str, version: str, compute):
+        return self._graph_cache.get(f"{kind}:{version}", self.GRAPH_CACHE_TTL_SECONDS, compute)
 
     async def retrieve(
         self,
@@ -132,6 +156,13 @@ class RetrievalService:
             self._vector_scope_filter(context.document_ids, document_tasks)
             vector_scope["document_tasks"] = document_tasks
         mode = RetrievalMode(retrieval_mode)
+        # The exact-identifier lookup doesn't depend on the graph: start it now
+        # so its round trip overlaps graph retrieval instead of following it.
+        identifier_task = None
+        if getattr(context, "document_ids", None):
+            identifier_task = asyncio.create_task(asyncio.to_thread(
+                self.lookup_identifiers, question,
+                self._vector_scope_filter(context.document_ids, vector_scope.get("document_tasks")), top_k))
         graph_started = time.perf_counter()
         if mode is RetrievalMode.VECTOR_ONLY:
             graph_result = GraphRetrievalResult(
@@ -163,9 +194,15 @@ class RetrievalService:
                         max_hops=mode.maximum_hops, retrieval_mode=mode,
                     ), timeout=5.0,
                 )
+            except asyncio.CancelledError:
+                if identifier_task is not None:
+                    identifier_task.cancel()
+                raise
             except Exception as exc:
                 failed_graph_ms = round((time.perf_counter() - graph_started) * 1000, 2)
                 logger.warning("Graph retrieval unavailable; using vector retrieval", exc_info=True)
+                if identifier_task is not None:
+                    identifier_task.cancel()
                 result = await self.retrieve(question, context, top_k, RetrievalMode.VECTOR_ONLY)
                 result["graph_metadata"].update({
                     "requested_mode": mode.value,
@@ -196,6 +233,7 @@ class RetrievalService:
             context.document_ids,
             top_k,
             metadata=retrieval_metadata,
+            identifier_lookup=(await identifier_task) if identifier_task is not None else None,
             **vector_scope,
         )
         prerequisite_chunks: list[dict[str, Any]] = []
@@ -286,14 +324,14 @@ class RetrievalService:
             records = [record async for record in result]
 
             matched_query_anchor = bool(records)
+            version = self._graph_version(context.graph_course_ids, context.document_ids,
+                                          getattr(context, "documents", ()))
             if not matched_query_anchor:
-                records = await self._fetch_course_graph(
-                    session, context.graph_course_ids, context.document_ids
-                )
+                records = await self._cached_graph_read("course_graph", version, lambda: self._fetch_course_graph(
+                    session, context.graph_course_ids, context.document_ids))
 
-            totals = await self._fetch_graph_totals(
-                session, context.graph_course_ids, context.document_ids
-            )
+            totals = await self._cached_graph_read("totals", version, lambda: self._fetch_graph_totals(
+                session, context.graph_course_ids, context.document_ids))
 
         graph_result = self._build_graph_result(
             records,
@@ -321,17 +359,13 @@ class RetrievalService:
     ) -> GraphRetrievalResult:
         """Return a bounded, read-only graph for the configured public sample."""
 
+        version = self._graph_version(context.graph_course_ids, context.document_ids,
+                                      getattr(context, "documents", ()))
         async with self.graph_driver.session() as session:
-            records = await self._fetch_course_graph(
-                session,
-                context.graph_course_ids,
-                context.document_ids,
-            )
-            totals = await self._fetch_graph_totals(
-                session,
-                context.graph_course_ids,
-                context.document_ids,
-            )
+            records = await self._cached_graph_read("course_graph", version, lambda: self._fetch_course_graph(
+                session, context.graph_course_ids, context.document_ids))
+            totals = await self._cached_graph_read("totals", version, lambda: self._fetch_graph_totals(
+                session, context.graph_course_ids, context.document_ids))
         return self._build_graph_result(
             records,
             totals,
@@ -478,6 +512,7 @@ class RetrievalService:
         *,
         metadata: dict[str, Any] | None = None,
         document_tasks: Mapping[str, str] | None = None,
+        identifier_lookup: tuple[list[dict[str, Any]], list[str], str | None, float] | None = None,
     ) -> list[Any]:
         top_k = settings.retrieval_candidate_limit if top_k is None else top_k
         if not 1 <= top_k <= 100:
@@ -528,6 +563,7 @@ class RetrievalService:
             ).points
         except UnexpectedResponse as exc:
             if self._is_qdrant_not_found_error(exc):
+                self._collection_confirmed_at = None
                 logger.info("Qdrant collection %s does not exist yet.", self.collection_name)
                 return []
             raise
@@ -549,10 +585,25 @@ class RetrievalService:
         stage_timings["dense_search_ms"] = round((time.perf_counter() - stage_started) * 1000, 2)
 
         chunks = [self._point_to_chunk(point) for point in results]
-        lexical: list[dict[str, Any]] = []
+        if identifier_lookup is None:
+            identifier_lookup = self.lookup_identifiers(question, query_filter, top_k)
+        lexical, terms, fallback_reason, lookup_ms = identifier_lookup
+        stage_timings["identifier_lookup_ms"] = lookup_ms
+        merged = fuse_candidates(chunks, lexical, top_k) if lexical else chunks
+        if metadata is not None:
+            metadata.update({"dense_count": len(chunks), "identifier_count": len(lexical),
+                             "merged_count": len(merged), "identifier_terms_count": len(terms),
+                             "identifier_lookup_used": bool(lexical), "fallback_reason": fallback_reason})
+        return merged
+
+    def lookup_identifiers(
+        self, question: str, query_filter: Filter, top_k: int,
+    ) -> tuple[list[dict[str, Any]], list[str], str | None, float]:
+        """Exact identifier lookup; independent of the graph, so it can run alongside it."""
         terms = (identifier_terms(question, limit=8, named_only=True) or identifier_terms(question, limit=8)) if settings.retrieval_identifier_lookup else []
+        lexical: list[dict[str, Any]] = []
         fallback_reason = None
-        stage_started = time.perf_counter()
+        started = time.perf_counter()
         if terms:
             identifier_filter = Filter(must=[
                 *query_filter.must,
@@ -569,13 +620,7 @@ class RetrievalService:
             except Exception:
                 logger.warning("Optional identifier lookup failed; preserving dense candidates")
                 fallback_reason = "identifier_lookup_unavailable"
-        stage_timings["identifier_lookup_ms"] = round((time.perf_counter() - stage_started) * 1000, 2)
-        merged = fuse_candidates(chunks, lexical, top_k) if lexical else chunks
-        if metadata is not None:
-            metadata.update({"dense_count": len(chunks), "identifier_count": len(lexical),
-                             "merged_count": len(merged), "identifier_terms_count": len(terms),
-                             "identifier_lookup_used": bool(lexical), "fallback_reason": fallback_reason})
-        return merged
+        return lexical, terms, fallback_reason, round((time.perf_counter() - started) * 1000, 2)
 
     @staticmethod
     def _vector_scope_filter(document_ids: list[str], document_tasks: Mapping[str, str] | None) -> Filter:
@@ -619,6 +664,14 @@ class RetrievalService:
         return self._embedding_model
 
     def _collection_exists(self) -> bool:
+        confirmed = self._collection_confirmed_at
+        if confirmed is not None and time.monotonic() - confirmed < self.COLLECTION_CHECK_TTL_SECONDS:
+            return True
+        exists = self._check_collection_exists()
+        self._collection_confirmed_at = time.monotonic() if exists else None
+        return exists
+
+    def _check_collection_exists(self) -> bool:
         try:
             return bool(
                 self.vector_client.collection_exists(

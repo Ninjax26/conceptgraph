@@ -44,7 +44,7 @@ class RetrievalModesTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(result["graph_metadata"]["requested_mode"], "one_hop")
             self.assertEqual(result["graph_metadata"]["retrieval_mode"], "vector_only")
             self.assertEqual(result["graph_metadata"]["fallback_reason"], "graph_timeout" if isinstance(error, TimeoutError) else "graph_unavailable")
-            service.search_qdrant.assert_called_once_with("Question", [], [], ["allowed"], settings.retrieval_candidate_limit, metadata=ANY)
+            service.search_qdrant.assert_called_once_with("Question", [], [], ["allowed"], settings.retrieval_candidate_limit, metadata=ANY, identifier_lookup=ANY)
 
     async def test_vector_failures_are_not_hidden_by_graph_fallback(self):
         service = RetrievalService(graph_driver=SimpleNamespace(), vector_client=SimpleNamespace())

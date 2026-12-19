@@ -12,6 +12,7 @@ Each report has a `.md` summary and a `.json` record with methodology, versions 
 | Missing-value refusals, frozen mixed-subject set and stage losses | [missing-value-2026-11-27/README.md](missing-value-2026-11-27/README.md) |
 | Questions about a prerequisite page (graph-dependent false refusals) | [prerequisite-path-2026-11-27/README.md](prerequisite-path-2026-11-27/README.md) |
 | Hop discipline, heading-aware concept checks, prerequisite clauses | [graph-context-2026-11-27/README.md](graph-context-2026-11-27/README.md) |
+| Fewer network round trips per question | [round-trips-2026-12-20/README.md](round-trips-2026-12-20/README.md) |
 | Retrieval at 10/50/100 PDFs | [retrieval-scaling-current.md](retrieval-scaling-current.md) |
 | Evidence selection improvements | [evidence-selection-phase1.md](evidence-selection-phase1.md), [phase1-integration.md](phase1-integration.md) |
 | Generated answers may not add figures | [answer-figures-2026-11-27/README.md](answer-figures-2026-11-27/README.md) |

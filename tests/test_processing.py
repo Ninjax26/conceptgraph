@@ -2012,7 +2012,7 @@ class ProcessingRulesTests(unittest.TestCase):
 
         service.execute_graph_retrieval.assert_not_awaited()
         service.search_qdrant.assert_called_once_with(
-            "What is zero trust?", [], [], ["upload-1"], settings.retrieval_candidate_limit, metadata=ANY
+            "What is zero trust?", [], [], ["upload-1"], settings.retrieval_candidate_limit, metadata=ANY, identifier_lookup=ANY
         )
         self.assertEqual(result["graph_context"], [])
         self.assertEqual(result["graph_metadata"]["retrieval_mode"], "vector_only")
@@ -2056,7 +2056,7 @@ class ProcessingRulesTests(unittest.TestCase):
             retrieval_mode=RetrievalMode.ONE_HOP,
         )
         service.search_qdrant.assert_called_once_with(
-            "Explain deployment", ["Direct"], [], ["upload-1"], settings.retrieval_candidate_limit, metadata=ANY
+            "Explain deployment", ["Direct"], [], ["upload-1"], settings.retrieval_candidate_limit, metadata=ANY, identifier_lookup=ANY
         )
 
     def test_prerequisite_hops_keep_one_and_two_hop_results_separate(self):
