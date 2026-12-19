@@ -1,0 +1,147 @@
+{
+  "name": "Held-out concept-matching questions, computing corpus v1",
+  "course_id": "computing",
+  "annotation_note": "Authored and labelled 2026-12-20 before changing concept matching. expected_anchors names the concept each question is about; other matched concepts count as wrong anchors. Questions share a word with a different concept (rate, equilibrium, HTTP, control). Forbidden sources are that other concept's page.",
+  "questions": [
+    {
+      "id": "b01",
+      "question": "How do rate limits treat expensive AI operations compared with metadata requests?",
+      "category": "shared_word",
+      "expected_document": "identity-security.pdf",
+      "expected_page": 6,
+      "expected_sources": [
+        {
+          "document_name": "identity-security.pdf",
+          "page_number": 6
+        }
+      ],
+      "required_phrases": [
+        "smaller budget"
+      ],
+      "forbidden_sources": [],
+      "should_refuse": false,
+      "expected_anchors": [
+        "Rate Limits"
+      ]
+    },
+    {
+      "id": "b02",
+      "question": "What does an ETag let HTTP caching avoid?",
+      "category": "shared_word",
+      "expected_document": "web-foundations.pdf",
+      "expected_page": 5,
+      "expected_sources": [
+        {
+          "document_name": "web-foundations.pdf",
+          "page_number": 5
+        }
+      ],
+      "required_phrases": [
+        "unchanged representation"
+      ],
+      "forbidden_sources": [],
+      "should_refuse": false,
+      "expected_anchors": [
+        "HTTP Caching"
+      ]
+    },
+    {
+      "id": "b03",
+      "question": "Which operations must document access control protect?",
+      "category": "shared_word",
+      "expected_document": "identity-security.pdf",
+      "expected_page": 3,
+      "expected_sources": [
+        {
+          "document_name": "identity-security.pdf",
+          "page_number": 3
+        }
+      ],
+      "required_phrases": [
+        "every operation involving a document"
+      ],
+      "forbidden_sources": [],
+      "should_refuse": false,
+      "expected_anchors": [
+        "Document Access Control"
+      ]
+    },
+    {
+      "id": "b04",
+      "question": "When should safe retries stop retrying?",
+      "category": "shared_word",
+      "expected_document": "data-reliability.pdf",
+      "expected_page": 3,
+      "expected_sources": [
+        {
+          "document_name": "data-reliability.pdf",
+          "page_number": 3
+        }
+      ],
+      "required_phrases": [
+        "permanent input errors"
+      ],
+      "forbidden_sources": [],
+      "should_refuse": false,
+      "expected_anchors": [
+        "Safe Retries"
+      ]
+    },
+    {
+      "id": "b05",
+      "question": "Does a vector search similarity score prove that a passage supports the answer?",
+      "category": "shared_word",
+      "expected_document": "data-reliability.pdf",
+      "expected_page": 5,
+      "expected_sources": [
+        {
+          "document_name": "data-reliability.pdf",
+          "page_number": 5
+        }
+      ],
+      "required_phrases": [
+        "does not prove"
+      ],
+      "forbidden_sources": [],
+      "should_refuse": false,
+      "expected_anchors": [
+        "Vector Search"
+      ]
+    },
+    {
+      "id": "b06",
+      "question": "What does readiness require from the authoritative database?",
+      "category": "shared_word",
+      "expected_document": "data-reliability.pdf",
+      "expected_page": 6,
+      "expected_sources": [
+        {
+          "document_name": "data-reliability.pdf",
+          "page_number": 6
+        }
+      ],
+      "required_phrases": [
+        "must work"
+      ],
+      "forbidden_sources": [],
+      "should_refuse": false,
+      "expected_anchors": [
+        "Readiness"
+      ]
+    },
+    {
+      "id": "b07",
+      "question": "What exact requests-per-minute limit do rate limits use for AI operations in this course?",
+      "category": "unsupported",
+      "expected_document": null,
+      "expected_page": null,
+      "expected_sources": [],
+      "required_phrases": [],
+      "forbidden_sources": [],
+      "should_refuse": true,
+      "expected_anchors": [
+        "Rate Limits"
+      ]
+    }
+  ]
+}

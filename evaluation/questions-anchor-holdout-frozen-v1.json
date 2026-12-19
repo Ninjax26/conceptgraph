@@ -1,0 +1,172 @@
+{
+  "name": "Held-out concept-matching questions, frozen corpus v1",
+  "course_id": "frozen-v1",
+  "annotation_note": "Authored and labelled 2026-12-20 before changing concept matching. expected_anchors names the concept each question is about; other matched concepts count as wrong anchors. Questions share a word with a different concept (rate, equilibrium, HTTP, control). Forbidden sources are that other concept's page.",
+  "questions": [
+    {
+      "id": "a01",
+      "question": "How does a central bank raising interest rates affect borrowing?",
+      "category": "shared_word",
+      "expected_document": "market-economics.pdf",
+      "expected_page": 6,
+      "expected_sources": [
+        {
+          "document_name": "market-economics.pdf",
+          "page_number": 6
+        }
+      ],
+      "required_phrases": [
+        "borrowing becomes more expensive"
+      ],
+      "forbidden_sources": [
+        {
+          "document_name": "chemical-reactions.pdf",
+          "page_number": 3
+        }
+      ],
+      "should_refuse": false,
+      "expected_anchors": [
+        "Interest Rates"
+      ]
+    },
+    {
+      "id": "a02",
+      "question": "Besides temperature, what increases the rate of a chemical reaction?",
+      "category": "shared_word",
+      "expected_document": "chemical-reactions.pdf",
+      "expected_page": 3,
+      "expected_sources": [
+        {
+          "document_name": "chemical-reactions.pdf",
+          "page_number": 3
+        }
+      ],
+      "required_phrases": [
+        "surface area"
+      ],
+      "forbidden_sources": [
+        {
+          "document_name": "market-economics.pdf",
+          "page_number": 6
+        }
+      ],
+      "should_refuse": false,
+      "expected_anchors": [
+        "Reaction Rate"
+      ]
+    },
+    {
+      "id": "a03",
+      "question": "Why is chemical equilibrium described as dynamic?",
+      "category": "shared_word",
+      "expected_document": "chemical-reactions.pdf",
+      "expected_page": 4,
+      "expected_sources": [
+        {
+          "document_name": "chemical-reactions.pdf",
+          "page_number": 4
+        }
+      ],
+      "required_phrases": [
+        "both reactions continue"
+      ],
+      "forbidden_sources": [
+        {
+          "document_name": "market-economics.pdf",
+          "page_number": 3
+        }
+      ],
+      "should_refuse": false,
+      "expected_anchors": [
+        "Chemical Equilibrium"
+      ]
+    },
+    {
+      "id": "a04",
+      "question": "What does a shortage do when the price is below the equilibrium price?",
+      "category": "shared_word",
+      "expected_document": "market-economics.pdf",
+      "expected_page": 3,
+      "expected_sources": [
+        {
+          "document_name": "market-economics.pdf",
+          "page_number": 3
+        }
+      ],
+      "required_phrases": [
+        "shortage pushes the price up"
+      ],
+      "forbidden_sources": [
+        {
+          "document_name": "chemical-reactions.pdf",
+          "page_number": 4
+        }
+      ],
+      "should_refuse": false,
+      "expected_anchors": [
+        "Equilibrium Price"
+      ]
+    },
+    {
+      "id": "a05",
+      "question": "What should I study right before price elasticity?",
+      "category": "prerequisite_one_hop",
+      "expected_document": "market-economics.pdf",
+      "expected_page": 3,
+      "expected_sources": [
+        {
+          "document_name": "market-economics.pdf",
+          "page_number": 3
+        }
+      ],
+      "required_phrases": [
+        "quantity supplied equals the quantity demanded"
+      ],
+      "forbidden_sources": [
+        {
+          "document_name": "chemical-reactions.pdf",
+          "page_number": 4
+        }
+      ],
+      "should_refuse": false,
+      "expected_anchors": [
+        "Price Elasticity"
+      ]
+    },
+    {
+      "id": "a06",
+      "question": "Which molecules cross the cell membrane on their own?",
+      "category": "shared_word",
+      "expected_document": "cell-biology.pdf",
+      "expected_page": 2,
+      "expected_sources": [
+        {
+          "document_name": "cell-biology.pdf",
+          "page_number": 2
+        }
+      ],
+      "required_phrases": [
+        "oxygen and carbon dioxide"
+      ],
+      "forbidden_sources": [],
+      "should_refuse": false,
+      "expected_anchors": [
+        "Cell Membrane"
+      ]
+    },
+    {
+      "id": "a07",
+      "question": "What mortgage interest rate does the course recommend?",
+      "category": "unsupported",
+      "expected_document": null,
+      "expected_page": null,
+      "expected_sources": [],
+      "required_phrases": [],
+      "forbidden_sources": [],
+      "should_refuse": true,
+      "expected_anchors": [
+        "Interest Rates"
+      ]
+    }
+  ]
+}
