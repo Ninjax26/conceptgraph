@@ -5,7 +5,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
-from app.services.rag_service import RetrievalService
+from app.services.rag_service import RetrievalService, UnexpectedResponse
 
 
 def _context(task="t1", nodes=3):
@@ -49,6 +49,18 @@ class CollectionCheckTests(unittest.TestCase):
             self.assertTrue(service._collection_exists())
         client.collection_exists.assert_called_once()
 
+    def test_collection_disappearing_invalidates_both_search_paths(self):
+        for method in ("query_points", "search"):
+            with self.subTest(method=method):
+                client = SimpleNamespace(collection_exists=Mock(side_effect=[True, False]))
+                missing = UnexpectedResponse(404, "Not Found", b"Collection missing", {})
+                setattr(client, method, Mock(side_effect=missing))
+                service = RetrievalService(graph_driver=SimpleNamespace(), vector_client=client)
+                service._embedding_model = Mock()
+                self.assertEqual(service.search_qdrant("question", [], [], ["u1"]), [])
+                self.assertFalse(service._collection_exists())
+                self.assertEqual(client.collection_exists.call_count, 2)
+
     def test_missing_collection_is_never_cached(self):
         client = SimpleNamespace(collection_exists=Mock(side_effect=[False, False, True]))
         service = RetrievalService(graph_driver=SimpleNamespace(), vector_client=client)
@@ -58,6 +70,30 @@ class CollectionCheckTests(unittest.TestCase):
 
 
 class IdentifierOverlapTests(unittest.IsolatedAsyncioTestCase):
+    async def test_graph_failure_reuses_completed_identifier_lookup(self):
+        service = _service()
+        finished = asyncio.Event()
+        loop = asyncio.get_running_loop()
+        lookup_result = ([], ["PMP-104"], None, 1.0)
+
+        def lookup(*_):
+            loop.call_soon_threadsafe(finished.set)
+            return lookup_result
+
+        async def graph(**_):
+            await finished.wait()
+            raise RuntimeError("graph unavailable")
+
+        service.lookup_identifiers = Mock(side_effect=lookup)
+        service.execute_graph_retrieval = graph
+        service.search_qdrant = Mock(return_value=[])
+        with self.assertLogs(level="WARNING"):
+            result = await service.retrieve("What is PMP-104?", _context())
+        service.lookup_identifiers.assert_called_once()
+        self.assertEqual(service.search_qdrant.call_args.kwargs["identifier_lookup"], lookup_result)
+        self.assertEqual(result["graph_metadata"]["fallback_reason"], "graph_unavailable")
+        self.assertEqual(result["graph_metadata"]["retrieval_mode"], "vector_only")
+
     async def test_identifier_lookup_starts_before_graph_retrieval_finishes(self):
         events = []
         service = RetrievalService(graph_driver=SimpleNamespace(), vector_client=SimpleNamespace())

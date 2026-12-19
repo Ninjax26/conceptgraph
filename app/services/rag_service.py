@@ -164,29 +164,8 @@ class RetrievalService:
                 self.lookup_identifiers, question,
                 self._vector_scope_filter(context.document_ids, vector_scope.get("document_tasks")), top_k))
         graph_started = time.perf_counter()
-        if mode is RetrievalMode.VECTOR_ONLY:
-            graph_result = GraphRetrievalResult(
-                concepts=[],
-                one_hop_prerequisite_names=[],
-                two_hop_prerequisite_names=[],
-                cypher="vector_only_ablation",
-                metadata={
-                    "total_nodes": 0,
-                    "total_edges": 0,
-                    "displayed_nodes": 0,
-                    "displayed_edges": 0,
-                    "filter_reason": "vector_only_ablation",
-                    "graph_status": context.graph_status,
-                    "retrieval_mode": mode.value,
-                    "graph_expansion": {
-                        "anchor_match_found": False,
-                        "maximum_hops": 0,
-                        "one_hop_count": 0,
-                        "two_hop_count": 0,
-                    },
-                },
-            )
-        else:
+        fallback_reason = None
+        if mode is not RetrievalMode.VECTOR_ONLY:
             try:
                 graph_result = await asyncio.wait_for(
                     self.execute_graph_retrieval(
@@ -199,21 +178,40 @@ class RetrievalService:
                     identifier_task.cancel()
                 raise
             except Exception as exc:
-                failed_graph_ms = round((time.perf_counter() - graph_started) * 1000, 2)
                 logger.warning("Graph retrieval unavailable; using vector retrieval", exc_info=True)
-                if identifier_task is not None:
-                    identifier_task.cancel()
-                result = await self.retrieve(question, context, top_k, RetrievalMode.VECTOR_ONLY)
-                result["graph_metadata"].update({
+                fallback_reason = "graph_timeout" if isinstance(exc, TimeoutError) else "graph_unavailable"
+        if mode is RetrievalMode.VECTOR_ONLY or fallback_reason:
+            graph_result = GraphRetrievalResult(
+                concepts=[],
+                one_hop_prerequisite_names=[],
+                two_hop_prerequisite_names=[],
+                cypher="vector_only_ablation",
+                metadata={
+                    "total_nodes": 0,
+                    "total_edges": 0,
+                    "displayed_nodes": 0,
+                    "displayed_edges": 0,
+                    "filter_reason": "vector_only_ablation",
+                    "graph_status": context.graph_status,
+                    "retrieval_mode": RetrievalMode.VECTOR_ONLY.value,
+                    "graph_expansion": {
+                        "anchor_match_found": False,
+                        "maximum_hops": 0,
+                        "one_hop_count": 0,
+                        "two_hop_count": 0,
+                    },
+                },
+            )
+            if fallback_reason:
+                graph_result.metadata.update({
                     "requested_mode": mode.value,
-                    "fallback_reason": "graph_timeout" if isinstance(exc, TimeoutError) else "graph_unavailable",
+                    "fallback_reason": fallback_reason,
                     "filter_reason": "graph_unavailable",
                 })
-                result["graph_metadata"]["timings"]["graph_ms"] = failed_graph_ms
-                return result
         graph_ms = round((time.perf_counter() - graph_started) * 1000, 2)
         retrieval_metadata: dict[str, Any] = {"candidate_limit": top_k}
         vector_started = time.perf_counter()
+        identifier_lookup = await identifier_task if identifier_task is not None else None
         if settings.embedding_provider == "qdrant_cloud" and context.document_ids:
             expanded_query = self._build_expanded_query(
                 question,
@@ -233,7 +231,7 @@ class RetrievalService:
             context.document_ids,
             top_k,
             metadata=retrieval_metadata,
-            identifier_lookup=(await identifier_task) if identifier_task is not None else None,
+            identifier_lookup=identifier_lookup,
             **vector_scope,
         )
         prerequisite_chunks: list[dict[str, Any]] = []
@@ -578,6 +576,7 @@ class RetrievalService:
                 )
             except UnexpectedResponse as exc:
                 if self._is_qdrant_not_found_error(exc):
+                    self._collection_confirmed_at = None
                     logger.info("Qdrant collection %s does not exist yet.", self.collection_name)
                     return []
                 raise
