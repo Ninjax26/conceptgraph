@@ -228,6 +228,7 @@ async def run(args):
                     error = None
                     rerank_calls_before = reranker_calls["count"]
                     stage_ms = {}
+                    found = {}
                     try:
                         found = await retrieval.retrieve(case["question"], context, retrieval_mode=mode)
                         stage_ms["retrieve_ms"] = round((time.perf_counter() - started) * 1000, 2)
@@ -265,6 +266,15 @@ async def run(args):
                     scored.update({"repeat": repeat+1, "id": case["id"], "requested_mode": mode,
                                    "rerank_calls": reranker_calls["count"] - rerank_calls_before,
                                    "stage_ms": stage_ms,
+                                   # Which concepts the question matched (query subgraph only) and
+                                   # which prerequisites they expanded to; labels come from the case.
+                                   "anchor_concepts": [str((entry.get("concept") or {}).get("name") or "")
+                                                       for entry in (found.get("graph_context") or [] if metadata.get("filter_reason") == "query_subgraph" else [])],
+                                   "expanded_prerequisites": sorted({str(node.get("name") or "")
+                                                       for entry in (found.get("graph_context") or [] if metadata.get("filter_reason") == "query_subgraph" else [])
+                                                       for key in ("one_hop_prerequisites", "two_hop_prerequisites")
+                                                       for node in entry.get(key) or ()}),
+                                   "expected_anchors": case.get("expected_anchors"),
                                    "prerequisite_passages": int((metadata.get("graph_expansion") or {}).get("prerequisite_passages") or 0)})
                     results[mode].append(scored)
                     print(f"repeat {repeat+1} {case['id']} {mode}: {scored['latency_seconds']}s {error or 'ok'}", flush=True)

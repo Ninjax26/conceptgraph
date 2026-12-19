@@ -71,6 +71,23 @@ def stage_timing(result: dict, name: str) -> float | None:
     return (result.get("stage_ms") or {}).get(name)
 
 
+def anchor_measures(results: list[dict]) -> dict | None:
+    """Concept matching: labelled hit rate, wrong matches and expansion size."""
+    if not any("anchor_concepts" in r for r in results):
+        return None
+    labelled = [r for r in results if r.get("expected_anchors")]
+    wrong = [sum(1 for name in set(r["anchor_concepts"]) if name not in r["expected_anchors"]) for r in labelled]
+    return {
+        "mean_anchors": round(statistics.mean(len(set(r.get("anchor_concepts") or [])) for r in results), 2),
+        "mean_expanded_prerequisites": round(statistics.mean(len(r.get("expanded_prerequisites") or []) for r in results), 2),
+        "unsupported_with_anchor": sum(1 for r in results if r["should_refuse"] and r.get("anchor_concepts")),
+        "labelled": len(labelled),
+        "expected_anchor_hit": sum(1 for r in labelled if any(name in r["anchor_concepts"] for name in r["expected_anchors"])),
+        "wrong_anchors": sum(wrong),
+        "questions_with_wrong_anchor": sum(1 for count in wrong if count),
+    }
+
+
 def summarise(path: Path) -> dict:
     report = json.loads(path.read_text())
     out: dict = {"fixture": path.stem, "dataset": report.get("dataset"), "graph_source": report["methodology"].get("graph_source"),
@@ -119,6 +136,7 @@ def summarise(path: Path) -> dict:
                                            if (values := [v for r in every if r.get("repeat", 1) == k
                                                           and (v := stage_timing(r, name)) is not None])])
                              for name in STAGE_TIMINGS},
+            "anchors": anchor_measures(results),
             "latency_p50_s": round(pct(latencies, 0.5), 3),
             "latency_p95_s": round(pct(latencies, 0.95), 3),
             "mean_candidates": round(statistics.mean(r["candidate_count"] for r in results), 1),
@@ -147,6 +165,17 @@ def markdown(summaries: list[dict]) -> str:
             lines.append(f"| {mode} | {m['repeats']} | {fmt_spread(m['final_complete_by_repeat'])}/{m['supported']} | {m['mrr_at_5']['raw_retrieval']} | "
                          f"{m['mrr_at_5']['reranked_retrieval']} | {fmt_spread(m['latency_p50_ms'], ' ms')} | {fmt_spread(m['latency_p95_ms'], ' ms')} | "
                          + " | ".join(fmt_spread(st[name], " ms") for name in STAGE_TIMINGS) + " |")
+        if any(m.get("anchors") for m in s["modes"].values()):
+            lines += ["", "Concept matching (query subgraph):", "",
+                      "| Mode | Mean matched concepts | Mean expanded prerequisites | Unsupported with a match | Labelled: right concept matched | Labelled: wrong matches (questions) |",
+                      "| --- | ---: | ---: | ---: | ---: | ---: |"]
+            for mode, m in s["modes"].items():
+                a = m.get("anchors")
+                if not a:
+                    continue
+                labelled = f"{a['expected_anchor_hit']}/{a['labelled']}" if a["labelled"] else "—"
+                wrong = f"{a['wrong_anchors']} ({a['questions_with_wrong_anchor']})" if a["labelled"] else "—"
+                lines.append(f"| {mode} | {a['mean_anchors']} | {a['mean_expanded_prerequisites']} | {a['unsupported_with_anchor']} | {labelled} | {wrong} |")
         lines += ["", "First failing stage per question:", "", "| Mode | " + " | ".join(sorted({k for m in s["modes"].values() for k in m["first_loss"]})) + " |",
                   "| --- |" + " ---: |" * len({k for m in s["modes"].values() for k in m["first_loss"]})]
         keys = sorted({k for m in s["modes"].values() for k in m["first_loss"]})
