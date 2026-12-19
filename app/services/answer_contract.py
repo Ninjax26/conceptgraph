@@ -2,6 +2,9 @@
 import re
 from typing import Any
 
+from app.services.claim_polarity import contradicts_citations
+from app.services.retrieval_candidates import DASHES
+
 
 REFUSAL_TEXT = "I could not find enough reliable course content to answer this confidently."
 _REFERENCE = re.compile(r"\[\s*Source\b[^\]\n]*(?:\]|(?=\n|$))|【\s*Source\b[^】\n]*(?:】|(?=\n|$))", re.I)
@@ -96,16 +99,18 @@ _LINE_ENUMERATOR = re.compile(
 _INLINE_ENUMERATOR = re.compile(r"(?:\*\*)?\(([1-9]\d?)\)(?:\*\*)?(?=[ \t]+[A-Za-z])")
 
 
+def _canonical_figure(value: str) -> str:
+    value = value.lstrip("+").replace("−", "-")
+    sign = "-" if value.startswith("-") else ""
+    value = value.removeprefix("-")
+    if value.startswith("."):
+        value = "0" + value
+    value = value.replace(",", "") if re.fullmatch(r"\d{1,3}(?:,\d{3})+", value) else value
+    return sign + (value.rstrip("0").rstrip(".") if "." in value else value)
+
+
 def _figures(text: str) -> set[str]:
-    def canonical(value: str) -> str:
-        value = value.lstrip("+").replace("−", "-")
-        sign = "-" if value.startswith("-") else ""
-        value = value.removeprefix("-")
-        if value.startswith("."):
-            value = "0" + value
-        value = value.replace(",", "") if re.fullmatch(r"\d{1,3}(?:,\d{3})+", value) else value
-        return sign + (value.rstrip("0").rstrip(".") if "." in value else value)
-    return {canonical(value) for value in _FIGURE.findall(text)}
+    return {_canonical_figure(value) for value in _FIGURE.findall(text)}
 
 
 def unverified_figures(answer: str, question: str, passages: list[str]) -> set[str]:
@@ -120,13 +125,81 @@ def unverified_figures(answer: str, question: str, passages: list[str]) -> set[s
     return _figures(body) - _figures(question) - _figures(" ".join(passages))
 
 
-_UNIT = re.compile(r"(?P<amount>" + _FIGURE.pattern + ")" + r"\s*(?P<unit>milliseconds?|seconds?|minutes?|hours?|days?|weeks?|months?|years?|kPa|MPa|Pa|psi|L/min|m3/h|kg|km|mg|mL|°C|%)(?!\w)", re.I)
+_UNIT_NAMES = r"milliseconds?|seconds?|minutes?|hours?|days?|weeks?|months?|years?|kPa|MPa|Pa|psi|bar|L/min|m3/h|kg|km|mg|mL|°C|%"
+_UNIT = re.compile(rf"(?P<amount>{_FIGURE.pattern})\s*(?P<unit>{_UNIT_NAMES})(?!\w)", re.I)
 
 
 def _measurements(text: str) -> set[tuple[str, str]]:
-    return {(next(iter(_figures(match["amount"]))),
+    return {(_canonical_figure(match["amount"]),
              match["unit"].casefold().removesuffix("s"))
             for match in _UNIT.finditer(text)}
+
+
+# Limit comparison checks to explicit equipment labels or part numbers and one
+# requested measurement type. Free-form explanations keep the existing policy.
+_EQUIPMENT = re.compile(
+    r"\b(?:pump|tank|valve|motor|sensor|unit|device|model|compressor|filter)\s+(?:[a-z]|\d+)\b"
+    r"|\b[a-z]{2,10}-\d+[a-z]?\b", re.I,
+)
+_DIMENSIONS = (
+    (r"\bpressure\b", {"kpa", "mpa", "pa", "psi", "bar"}),
+    (r"\bflow\b", {"l/min", "m3/h"}),
+    (r"\b(?:intervals?|frequency|how often)\b", {"millisecond", "second", "minute", "hour", "day", "week", "month", "year"}),
+    (r"\btemperatures?\b", {"°c"}),
+)
+
+
+def _comparison_request(question: str) -> tuple[set[str], set[str]]:
+    text = question.translate(DASHES).casefold()
+    if not re.search(r"\b(?:what|which|list|state|give|compare|contrast|how often|show)\b", text):
+        return set(), set()
+    subjects = set(_EQUIPMENT.findall(text))
+    dimensions = [units for pattern, units in _DIMENSIONS if re.search(pattern, text)]
+    if len(subjects) != 2 or len(dimensions) != 1 or not re.search(r"\b(and|with|versus|vs)\b", text):
+        return set(), set()
+    return subjects, dimensions[0]
+
+
+_ORDERED_PAIR = re.compile(
+    rf"(?P<first>{_FIGURE.pattern})\s*(?P<first_unit>{_UNIT_NAMES})?"
+    rf"\s*(?:and|,)\s*(?P<second>{_FIGURE.pattern})\s*(?P<second_unit>{_UNIT_NAMES})(?!\w)",
+    re.I,
+)
+
+
+def _assigned_values(text: str, units: set[str]) -> set[tuple[str, str, str]]:
+    """Associate a measurement with its explicit subject within a sentence."""
+    values = set()
+    plain = text.translate(DASHES).replace("**", "").casefold()
+    for sentence in re.split(r"[;!?\n]|\.(?=\s|$)", plain):
+        labels = list(_EQUIPMENT.finditer(sentence))
+        if len(labels) == 2 and "respectively" in sentence:
+            pair = _ORDERED_PAIR.search(sentence)
+            if (pair and (pair.end() <= labels[0].start() or pair.start() >= labels[1].end())
+                    and not re.search(r"\b(?:not|never|unknown|unconfirmed)\b", sentence)):
+                for label, key in zip(labels, ("first", "second")):
+                    unit = pair[key + "_unit"] or pair["second_unit"]
+                    if unit.removesuffix("s") in units:
+                        values.add((label.group(), _canonical_figure(pair[key]), unit.removesuffix("s")))
+            continue
+        # A single shared value may describe two coordinated subjects.
+        if len(labels) == 2 and sentence[labels[0].end():labels[1].start()].strip() == "and":
+            shared = sentence[labels[1].end():]
+            measures = _measurements(shared)
+            if len(measures) == 1 and not re.search(r"\b(?:not|never|unknown|unconfirmed|respectively)\b", shared):
+                amount, unit = next(iter(measures))
+                if unit in units:
+                    values.update((label.group(), amount, unit) for label in labels)
+            continue
+        for i, label in enumerate(labels):
+            end = labels[i + 1].start() if i + 1 < len(labels) else len(sentence)
+            clause = sentence[label.end():end]
+            if re.search(r"\b(?:not|never|unknown|unconfirmed)\b", clause):
+                continue
+            for amount, unit in _measurements(clause):
+                if unit in units:
+                    values.add((label.group(), amount, unit))
+    return values
 
 
 def has_unverified_detail(answer: str, question: str, sources: list[dict[str, Any]]) -> bool:
@@ -140,18 +213,30 @@ def has_unverified_detail(answer: str, question: str, sources: list[dict[str, An
     # Keep adjacent citations together. Bind each preceding block of claims to
     # its own citations so values cannot migrate between independently cited blocks.
     normalized = normalize_citation_labels(answer)
+    requested, units = _comparison_request(question)
+    covered = set()
     end = 0
     for group in re.finditer(r"(?:\[Source\s+\d+(?:,\s*p\.\s*\d+)?\][ \t]*)+", normalized, re.I):
         claim = normalized[end:group.start()]
         end = group.end()
         cited = [sources[int(label[1]) - 1]["supporting_passage"] for label in _LABEL.finditer(group[0])
                  if 1 <= int(label[1]) <= len(sources)]
+        if contradicts_citations(claim, cited):
+            return True
         # The reader's number may be repeated to explain that it is undocumented.
         unsupported = re.fullmatch(r"\W*(?:error\s+)?\d+\s+is\s+not\s+(?:covered|documented|specified)\W*", claim, re.I)
         if unverified_figures(claim, question if unsupported else "", cited):
             return True
         if _measurements(claim) - set().union(*(_measurements(text) for text in cited)):
             return True
+        if requested:
+            assignments = _assigned_values(claim, units)
+            supported = set().union(*(_assigned_values(text, units) for text in cited))
+            if assignments - supported:
+                return True
+            covered.update(subject for subject, _, _ in assignments)
+    if requested - covered:
+        return True
     if unverified_figures(normalized[end:], "", []):
         return True
     body = " ".join(_REFERENCE.sub("", answer).split())
