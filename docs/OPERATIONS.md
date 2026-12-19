@@ -148,7 +148,13 @@ checks finish before the first text chunk is released.
 
 Inspect `graph_metadata.timings` in a reviewer response. Durations overlap.
 The provider budget includes connection acquisition, advisory locking, admission
-and commit. The acquisition and lock timer is part of it. Vector time includes
+and commit. The `*_reservation_statement_ms` timer includes checkout, transaction
+start, the advisory lock, clock read and atomic counter update. It excludes
+the subsequent policy decision and commit or rollback. A refusal rolls back
+the increment. A disconnect before commit can retry once. An uncertain commit
+fails closed with no replay and no vendor call. The shared pool recycles
+connections after 15 minutes and probes idle connections after 60 seconds.
+Vector time includes
 the remaining identifier wait, Qdrant embedding budget, search wall time and
 prerequisite lookup. Hosted embedding runs inside dense search. Compare
 `cohere_call_ms` with `cohere_budget_ms`, attempt count and window count.

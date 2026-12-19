@@ -2,6 +2,7 @@ from collections.abc import AsyncGenerator
 from dataclasses import dataclass
 import hashlib
 from pathlib import Path
+import time
 import uuid
 
 from neo4j import AsyncDriver, AsyncGraphDatabase
@@ -12,7 +13,8 @@ from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
     create_async_engine,
 )
-from sqlalchemy import inspect, text
+from sqlalchemy import event, inspect, text
+from sqlalchemy.exc import DisconnectionError
 
 from app.core.config import settings
 from app.models.document_upload import Base
@@ -27,10 +29,38 @@ class DatabaseClients:
 
 postgres_engine: AsyncEngine = create_async_engine(
     settings.postgres_dsn,
-    pool_pre_ping=True,
+    pool_recycle=900,
+    pool_use_lifo=True,
     pool_size=settings.database_pool_size,
     max_overflow=settings.database_max_overflow,
 )
+
+def _remember_checkin(connection, entry):
+    entry.info["idle_since"] = time.monotonic()
+
+
+def _check_idle_connection(connection, entry, proxy):
+    # asyncpg knows about socket closures already delivered to the event loop.
+    # A silent idle timeout needs a wire check, but active connections do not.
+    if connection.driver_connection.is_closed():
+        raise DisconnectionError("PostgreSQL connection closed while pooled")
+    idle_since = entry.info.pop("idle_since", None)
+    if idle_since is not None and time.monotonic() - idle_since >= 60:
+        try:
+            connection.run_async(lambda driver: driver.execute("SELECT 1", timeout=5))
+        except Exception as exc:
+            # SQLAlchemy discards this connection and retries checkout before
+            # any application SQL. Never replay a transaction here.
+            raise DisconnectionError("Idle PostgreSQL connection unavailable") from exc
+
+
+def install_pool_checks(engine: AsyncEngine) -> None:
+    event.listen(engine.sync_engine, "checkin", _remember_checkin)
+    event.listen(engine.sync_engine, "checkout", _check_idle_connection)
+
+
+install_pool_checks(postgres_engine)
+
 
 AsyncSessionLocal: async_sessionmaker[AsyncSession] = async_sessionmaker(
     bind=postgres_engine,

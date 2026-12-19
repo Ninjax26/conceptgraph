@@ -22,7 +22,7 @@ from uuid import uuid4
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from sqlalchemy import text
+from sqlalchemy import event, text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.core import database
@@ -38,10 +38,14 @@ def engine_for(args, schema=None):
         raise ValueError("Use an owned, private /private/tmp/conceptgraph-budget-pg.* test socket directory.")
     if schema is not None and not re.fullmatch(r"cg_admission_[0-9a-f]{32}", schema):
         raise ValueError("Only the randomly generated admission-test schema is allowed.")
-    return create_async_engine("postgresql+asyncpg://", pool_size=3, max_overflow=0, connect_args={
+    engine = create_async_engine("postgresql+asyncpg://", pool_size=3, max_overflow=0,
+                                 pool_recycle=900, pool_use_lifo=True, connect_args={
         "host": str(directory), "port": args.port, "user": "cg_budget", "database": "postgres", "timeout": 5,
         "server_settings": {"search_path": schema or "public", "statement_timeout": "10000"},
     })
+
+    database.install_pool_checks(engine)
+    return engine
 
 
 def test_config(scope, policy):
@@ -128,6 +132,54 @@ async def run(args):
                                           "VALUES ('old_client','gemini',1,2,3,4)"))
             await connection.execute(text("UPDATE provider_budgets SET day_requests=5 WHERE scope='old_client'"))
         checks["old_release_sql_compatible_without_dropping_usage"] = True
+
+        statements = []
+        def count_statement(conn, cursor, statement, parameters, context, executemany):
+            statements.append(statement)
+
+        event.listen(engine.sync_engine, "before_cursor_execute", count_statement)
+        try:
+            assert await attempt(sessions, test_config("one_statement", {}), "answer_synthesis", 10)
+        finally:
+            event.remove(engine.sync_engine, "before_cursor_execute", count_statement)
+        assert len(statements) == 1 and "ON CONFLICT" in statements[0]
+        checks["single_reservation_statement_excluding_transaction_control"] = True
+
+        # Kill only this private test pool's idle backend. Never target an
+        # unrelated server process or a caller-supplied network address.
+        async with engine.connect() as connection:
+            pid = (await connection.execute(text("SELECT pg_backend_pid()"))).scalar_one()
+        async with admin.connect() as connection:
+            assert (await connection.execute(text("SELECT pg_terminate_backend(:pid)"), {"pid": pid})).scalar_one()
+        await asyncio.sleep(.1)
+        assert await attempt(sessions, test_config("reconnect", {}), "answer_synthesis", 10)
+        async with engine.connect() as connection:
+            row = (await connection.execute(text(
+                "SELECT day_requests, day_estimated_tokens FROM provider_budgets WHERE scope='reconnect'"))).one()
+            assert tuple(row) == (1, 10)
+        checks["stale_pool_checkout_single_charge"] = True
+
+        # Pin only the test clock so a wall-clock minute change during this
+        # burst cannot accidentally create two independent windows.
+        cfg = test_config("minute_burst", {
+            "PROVIDER_REQUESTS_PER_MINUTE": 10, "PROVIDER_REQUESTS_PER_DAY": 300,
+            "PROVIDER_INTERACTIVE_REQUEST_RESERVE_PER_MINUTE": 2,
+        })
+        fixed = text(str(shared._RESERVE_SQL).replace("clock_timestamp()", "to_timestamp(86401)"))
+        with patch.object(shared, "_RESERVE_SQL", fixed), patch.object(shared, "settings", cfg), \
+             patch.object(shared, "AsyncSessionLocal", sessions):
+            background = await asyncio.gather(*(reserve("graph_extraction", 20) for _ in range(40)))
+            interactive = await asyncio.gather(*(reserve("answer_synthesis", 20) for _ in range(10)))
+        assert sum(background) == 8 and sum(interactive) == 2
+        async with engine.connect() as connection:
+            row = (await connection.execute(text(
+                "SELECT minute_window, minute_requests, day_requests, minute_estimated_tokens, day_estimated_tokens "
+                "FROM provider_budgets WHERE scope='minute_burst'"))).one()
+            assert tuple(row) == (1440, 10, 10, 200, 200)
+        measurements["minute_burst"] = {"background_attempts": 40, "background_accepted": 8,
+                                        "interactive_attempts": 10, "interactive_accepted": 2,
+                                        "minute_limit": 10, "fixed_test_epoch": 86401}
+        checks["minute_burst_preserves_interactive_reserve"] = True
 
         policy = {"PROVIDER_REQUESTS_PER_MINUTE":100, "PROVIDER_REQUESTS_PER_DAY":8,
                   "PROVIDER_INTERACTIVE_REQUEST_RESERVE_PER_DAY":2}

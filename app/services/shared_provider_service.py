@@ -1,9 +1,9 @@
 """PostgreSQL-backed request budgets shared by API and ingestion processes."""
 
-import math
 from contextvars import ContextVar
 
 from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 
 from app.core.config import settings
 from app.core.blocking import run_blocking_safely
@@ -14,6 +14,41 @@ from app.services.provider_metrics import provider_metrics
 from app.services.provider_budget_policy import BudgetUsage, admission_denial, estimated_reservation
 
 provider_call_counts: ContextVar[dict[str, int] | None] = ContextVar("provider_call_counts", default=None)
+
+
+# Keep the original transaction lock for mixed-version deployments. Read the
+# clock once *after* acquiring it, including when a waiter crosses midnight.
+# ON CONFLICT sees the latest locked row even when the statement snapshot
+# predates another process's commit. Never read old counters in a sibling CTE.
+_RESERVE_SQL = text("""
+    WITH locked AS MATERIALIZED (
+        SELECT pg_advisory_xact_lock(hashtext(:key))
+    ), tick AS MATERIALIZED (
+        SELECT extract(epoch FROM clock_timestamp()) AS epoch FROM locked
+    )
+    INSERT INTO provider_budgets AS b (
+        scope, provider, minute_window, day_window, minute_requests, day_requests,
+        minute_estimated_tokens, day_estimated_tokens
+    )
+    SELECT :scope, :provider, floor(epoch / 60), floor(epoch / 86400), 1, 1,
+           CAST(:tokens AS bigint), CAST(:tokens AS bigint)
+    FROM tick
+    ON CONFLICT (scope, provider) DO UPDATE SET
+        minute_window = excluded.minute_window,
+        day_window = excluded.day_window,
+        minute_requests = 1 + CASE WHEN b.minute_window = excluded.minute_window
+                                   THEN b.minute_requests ELSE 0 END,
+        day_requests = 1 + CASE WHEN b.day_window = excluded.day_window
+                                THEN b.day_requests ELSE 0 END,
+        minute_estimated_tokens = excluded.minute_estimated_tokens +
+            CASE WHEN b.minute_window = excluded.minute_window THEN b.minute_estimated_tokens ELSE 0 END,
+        day_estimated_tokens = excluded.day_estimated_tokens +
+            CASE WHEN b.day_window = excluded.day_window THEN b.day_estimated_tokens ELSE 0 END
+    RETURNING (SELECT epoch FROM tick) AS epoch,
+              minute_requests - 1 AS minute_requests, day_requests - 1 AS day_requests,
+              minute_estimated_tokens - :tokens AS minute_estimated_tokens,
+              day_estimated_tokens - :tokens AS day_estimated_tokens
+""")
 
 
 async def reserve_provider_request(provider: str, *, operation: str = "interactive", estimated_tokens: int = 0):
@@ -28,34 +63,35 @@ async def _reserve(provider, operation, estimated_tokens):
         if settings.processing_role in {"api", "worker"}:
             raise LLMProviderUnavailableError("Shared provider budgets must be enabled for split-process operation.")
         return
+    params = {
+        "key": f"conceptgraph:provider:{settings.shared_provider_scope}:{provider}",
+        "scope": settings.shared_provider_scope, "provider": provider, "tokens": estimated_tokens,
+    }
     try:
-        async with AsyncSessionLocal() as session:
-            async with session.begin():
-                with measure(f"{provider}_acquire_and_lock"):
-                    await session.execute(text("SELECT pg_advisory_xact_lock(hashtext(:key))"),
-                                          {"key": f"conceptgraph:provider:{settings.shared_provider_scope}:{provider}"})
-                epoch = float((await session.execute(text("SELECT extract(epoch FROM clock_timestamp())"))).scalar_one())
-                minute, day = math.floor(epoch / 60), math.floor(epoch / 86400)
-                params = {"scope": settings.shared_provider_scope, "provider": provider, "minute": minute, "day": day}
-                await session.execute(text("INSERT INTO provider_budgets (scope, provider, minute_window, day_window, minute_requests, day_requests) "
-                                           "VALUES (:scope, :provider, :minute, :day, 0, 0) ON CONFLICT DO NOTHING"), params)
-                row = (await session.execute(text("SELECT minute_window, day_window, minute_requests, day_requests, minute_estimated_tokens, day_estimated_tokens FROM provider_budgets "
-                                                  "WHERE scope=:scope AND provider=:provider FOR UPDATE"), params)).one()
-                minute_count = row.minute_requests if row.minute_window == minute else 0
-                day_count = row.day_requests if row.day_window == day else 0
-                minute_tokens = row.minute_estimated_tokens if row.minute_window == minute else 0
-                day_tokens = row.day_estimated_tokens if row.day_window == day else 0
-                denial = admission_denial(settings, BudgetUsage(minute_count, day_count, minute_tokens, day_tokens),
-                                          operation=operation, estimated_tokens=estimated_tokens, epoch=epoch)
-                if denial is not None:
-                    reason, retry = denial
-                    raise SharedProviderBudgetExceeded(f"Application-wide provider {reason} budget reached.", retry_after_seconds=retry)
-                await session.execute(text("UPDATE provider_budgets SET minute_window=:minute, day_window=:day, "
-                                           "minute_requests=:minute_count, day_requests=:day_count, "
-                                           "minute_estimated_tokens=:minute_tokens, day_estimated_tokens=:day_tokens "
-                                           "WHERE scope=:scope AND provider=:provider"),
-                                      {**params, "minute_count": minute_count + 1, "day_count": day_count + 1,
-                                       "minute_tokens": minute_tokens + estimated_tokens, "day_tokens": day_tokens + estimated_tokens})
+        for attempt in range(2):
+            committing = False
+            try:
+                async with AsyncSessionLocal() as session:
+                    async with session.begin():
+                        with measure(f"{provider}_reservation_statement"):
+                            row = (await session.execute(_RESERVE_SQL, params)).one()
+                        usage = BudgetUsage(row.minute_requests, row.day_requests,
+                                            row.minute_estimated_tokens, row.day_estimated_tokens)
+                        denial = admission_denial(settings, usage, operation=operation,
+                                                  estimated_tokens=estimated_tokens, epoch=float(row.epoch))
+                        if denial is not None:
+                            reason, retry = denial
+                            # Exiting begin() with an exception rolls back even a first insert.
+                            raise SharedProviderBudgetExceeded(
+                                f"Application-wide provider {reason} budget reached.", retry_after_seconds=retry)
+                        committing = True
+                return
+            except DBAPIError as exc:
+                # A lost commit acknowledgement may mean the slot was consumed.
+                # Fail closed in that case. Only retry an uncommitted disconnect.
+                if committing or attempt or not exc.connection_invalidated:
+                    raise
+                record(f"{provider}_reservation_reconnects")
     except LLMProviderRateLimitError:
         raise
     except Exception as exc:

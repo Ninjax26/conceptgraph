@@ -1,0 +1,62 @@
+{
+  "generated_at": "2026-12-19T21:12:01.202293+00:00",
+  "postgres_version": "18.7 (Homebrew)",
+  "checks": {
+    "concurrent_additive_migration_preserves_legacy_counts": true,
+    "old_release_sql_compatible_without_dropping_usage": true,
+    "single_reservation_statement_excluding_transaction_control": true,
+    "stale_pool_checkout_single_charge": true,
+    "minute_burst_preserves_interactive_reserve": true,
+    "separate_process_request_holdback_and_total_cap": true,
+    "separate_process_token_cap_no_overspend": true,
+    "denial_rolls_back_insert_and_releases_lock": true,
+    "failed_attempt_retains_committed_reservation": true,
+    "cancelled_lock_wait_no_reservation_or_leaked_lock": true,
+    "expired_windows_reset_counts_and_estimates_together": true,
+    "minute_reset_preserves_current_daily_usage": true,
+    "status_scoped_and_matches_committed_usage": true
+  },
+  "measurements": {
+    "minute_burst": {
+      "background_attempts": 40,
+      "background_accepted": 8,
+      "interactive_attempts": 10,
+      "interactive_accepted": 2,
+      "minute_limit": 10,
+      "fixed_test_epoch": 86401
+    },
+    "request_priority": {
+      "processes": 3,
+      "background_accepted": 6,
+      "background_denied": 6,
+      "interactive_accepted": 2,
+      "total_requests": 8,
+      "reserved_estimated_tokens": 3200
+    },
+    "token_admission": {
+      "processes": 3,
+      "accepted": 4,
+      "denied": 5,
+      "total_requests": 4,
+      "reserved_estimated_tokens": 2800
+    }
+  },
+  "code_sha256": {
+    "app/core/config.py": "998ae2307a3a5a997a54a52c984428d68095d728d819f8db70da7e5a2ae80cb7",
+    "app/core/database.py": "0bba7902d692a97c277b51f9cea77b690ac8732e2a99552df4e5444418e8f809",
+    "app/models/document_upload.py": "fffdf78f1712bacad4b769d5de0858b035b02c9b2502c040b75bfebf7f768880",
+    "app/services/provider_budget_policy.py": "3b6857396600b34b9caa66001805d4c03af61d8dc4857b03d22e4771a2f04b3c",
+    "app/services/shared_provider_service.py": "89b9031d983b6d8b2385e29b7418c04196e2f3e090ce512d47e567de9f4ca96c",
+    "app/services/provider_failover.py": "80580a8d636ae7b0d73617ec9bc42eb9b34bfa8a43f38f91d05de678c8e36e94",
+    "scripts/evaluate_provider_admission.py": "99516ca5cac15f57c2c0dc780499414e33048357d7b5992c9134b7aa52031a26"
+  },
+  "provider_calls": 0,
+  "test_schema_removed": true,
+  "limitations": [
+    "Real PostgreSQL and separate admission processes, not separate API/ingestion workers.",
+    "No hosted LLM/embedding/reranking/R2/Neo4j calls; no production load or answer-quality claim.",
+    "Token reservations are explicit fixture estimates, not vendor-reported usage.",
+    "Existing application budgets/data were not accessed; the isolated random schema was removed.",
+    "Estimated-token limits and interactive reserves default to zero (opt-in)."
+  ]
+}
