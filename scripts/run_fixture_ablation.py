@@ -42,6 +42,49 @@ def _reference_relationships(document, relationship_type):
         relation_type="PREREQUISITE_OF") for source, target in edges]
 
 
+def simulated_network(graph_driver, vector_client, delay_ms):
+    """Add a fixed delay to every retrieval-time Qdrant call and Neo4j query.
+
+    Local services answer in microseconds; hosted Qdrant and Neo4j each cost a
+    network round trip. This only estimates how request structure (how many
+    calls, and which run in parallel) affects latency; it is not a measurement
+    of the hosted services. Ingestion uses the real, undelayed clients.
+    """
+    import asyncio as _asyncio
+    import time as _time
+    delay = delay_ms / 1000
+
+    class Vectors:
+        def __getattr__(self, name):
+            target = getattr(vector_client, name)
+            if not callable(target) or name.startswith("_"):
+                return target
+            def call(*args, **kwargs):
+                _time.sleep(delay)
+                return target(*args, **kwargs)
+            return call
+
+    class Session:
+        def __init__(self, inner):
+            self.inner = inner
+        async def __aenter__(self):
+            self.session = await self.inner.__aenter__()
+            return self
+        async def __aexit__(self, *exc):
+            return await self.inner.__aexit__(*exc)
+        async def run(self, *args, **kwargs):
+            await _asyncio.sleep(delay)
+            return await self.session.run(*args, **kwargs)
+
+    class Driver:
+        def session(self, *args, **kwargs):
+            return Session(graph_driver.session(*args, **kwargs))
+        def __getattr__(self, name):
+            return getattr(graph_driver, name)
+
+    return Driver(), Vectors()
+
+
 def graph_comparison_status(graph_records):
     """Do not count an experiment without any traversable graph as a comparison."""
     return "complete" if any(
@@ -80,7 +123,10 @@ async def run(args):
     course_id = f"ablation-{uuid4()}"
     vectors = QdrantClient(":memory:")
     ingestion = IngestionService(graph_driver=neo4j_driver, vector_client=vectors)
-    retrieval = RetrievalService(graph_driver=neo4j_driver, vector_client=vectors)
+    retrieval_driver, retrieval_vectors = neo4j_driver, vectors
+    if args.simulate_network_ms:
+        retrieval_driver, retrieval_vectors = simulated_network(neo4j_driver, vectors, args.simulate_network_ms)
+    retrieval = RetrievalService(graph_driver=retrieval_driver, vector_client=retrieval_vectors)
     reranker = RerankService()
     # Count reranker invocations (question pass plus any graph-concept passes).
     reranker_calls = {"count": 0}
@@ -114,7 +160,7 @@ async def run(args):
                     "scope": "Authored multi-document fixture; benchmark did not start",
                     "reason": "The isolated graph store could not be reached, so no retrieval score is reported.",
                     "next_step": "Run with network access and the configured NEO4J_URI, or use the committed reference report for the last successful run.",
-                    "working_tree_changes": True,
+                    "working_tree_changes": bool(subprocess.check_output(["git", "status", "--porcelain", "--untracked-files=no"], cwd=ROOT, text=True).strip()),
                 },
             }
             output.write_text(json.dumps(blocked, indent=2) + "\n")
@@ -242,6 +288,7 @@ async def run(args):
                 "evidence_min_score": settings.evidence_min_score, "candidate_count": settings.retrieval_candidate_limit, "scored_top_k": 5,
                 "identifier_lookup": settings.retrieval_identifier_lookup,
                 "identifier_verification": settings.retrieval_verify_identifiers,
+                "simulated_network_ms_per_call": args.simulate_network_ms,
                 "platform": platform.platform(), "python": platform.python_version(),
                 "git_head": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
                 "working_tree_changes": True,
@@ -271,6 +318,8 @@ if __name__ == "__main__":
     graph_source.add_argument("--reuse-graphs", action="store_true")
     graph_source.add_argument("--reference-graph", action="store_true", help="Use explicitly authored reference graphs to isolate retrieval quality from extraction quality.")
     parser.add_argument("--repeats", type=int, choices=range(1, 6), default=3)
+    parser.add_argument("--simulate-network-ms", type=float, default=0.0,
+                        help="Add this delay to every retrieval-time Qdrant call and Neo4j query (latency estimate only).")
     parser.add_argument("--course", type=Path, default=ROOT / "evaluation/course.json",
         help="Authored course fixture JSON (default: the Computing Foundations fixture).")
     parser.add_argument("--dataset", type=Path, default=ROOT / "evaluation/questions-multidoc.json",
