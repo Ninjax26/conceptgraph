@@ -181,13 +181,18 @@ async def run(args):
                     candidates, ranked, sources, confidence, metadata = [], [], [], {}, {}
                     error = None
                     rerank_calls_before = reranker_calls["count"]
+                    stage_ms = {}
                     try:
                         found = await retrieval.retrieve(case["question"], context, retrieval_mode=mode)
+                        stage_ms["retrieve_ms"] = round((time.perf_counter() - started) * 1000, 2)
                         metadata = found["graph_metadata"]
                         candidates = found["chunks"]
                         if not candidates:
                             raise RuntimeError("Fixture has no indexed candidates")
+                        stage_started = time.perf_counter()
                         ranked = await reranker.rerank(case["question"], candidates)
+                        stage_ms["rerank_ms"] = round((time.perf_counter() - stage_started) * 1000, 2)
+                        stage_started = time.perf_counter()
                         sources, confidence = prepare_evidence(case["question"], ranked)
                         if not args.no_graph_evidence and 0 < len(sources) < 5:
                             supporting = await score_graph_prerequisites(
@@ -204,6 +209,8 @@ async def run(args):
                         if clause_reason:
                             sources, confidence = [], {"level": "insufficient", "score": 0.0,
                                                        "evidence_count": 0, "reason": clause_reason}
+                        # Evidence selection includes any graph-prerequisite reranking.
+                        stage_ms["evidence_ms"] = round((time.perf_counter() - stage_started) * 1000, 2)
                     except Exception as exc:
                         error = type(exc).__name__
                     scored = score_retrieval_result(case, sources=sources, confidence=confidence,
@@ -211,6 +218,7 @@ async def run(args):
                         error=error, ranked_chunks=ranked, candidates=candidates)
                     scored.update({"repeat": repeat+1, "id": case["id"], "requested_mode": mode,
                                    "rerank_calls": reranker_calls["count"] - rerank_calls_before,
+                                   "stage_ms": stage_ms,
                                    "prerequisite_passages": int((metadata.get("graph_expansion") or {}).get("prerequisite_passages") or 0)})
                     results[mode].append(scored)
                     print(f"repeat {repeat+1} {case['id']} {mode}: {scored['latency_seconds']}s {error or 'ok'}", flush=True)

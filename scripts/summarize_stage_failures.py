@@ -46,13 +46,40 @@ def pct(values: list[float], q: float) -> float:
     return values[min(len(values) - 1, int(round(q * (len(values) - 1))))]
 
 
+def spread(values: list[float], digits: int = 1) -> dict:
+    """Mean and range across repeats; a single repeat has no range."""
+    if not values:
+        return {"mean": None, "min": None, "max": None, "repeats": 0}
+    return {"mean": round(statistics.mean(values), digits), "min": round(min(values), digits),
+            "max": round(max(values), digits), "repeats": len(values)}
+
+
+def fmt_spread(value: dict, suffix: str = "") -> str:
+    if value["mean"] is None:
+        return "—"
+    if value["repeats"] < 2 or value["min"] == value["max"]:
+        return f"{value['mean']}{suffix}"
+    return f"{value['mean']}{suffix} ({value['min']}–{value['max']})"
+
+
+STAGE_TIMINGS = ("graph_ms", "vector_ms", "retrieve_ms", "rerank_ms", "evidence_ms")
+
+
+def stage_timing(result: dict, name: str) -> float | None:
+    if name in ("graph_ms", "vector_ms"):
+        return (result.get("stage_timings_ms") or {}).get(name)
+    return (result.get("stage_ms") or {}).get(name)
+
+
 def summarise(path: Path) -> dict:
     report = json.loads(path.read_text())
     out: dict = {"fixture": path.stem, "dataset": report.get("dataset"), "graph_source": report["methodology"].get("graph_source"),
                  "git_head": report["methodology"].get("git_head"), "dataset_sha256": report["methodology"].get("dataset_sha256"),
                  "modes": {}}
     for mode, run in report["runs"].items():
-        results = [r for r in run["results"] if r.get("repeat", 1) == 1]
+        every = run["results"]
+        repeats = sorted({r.get("repeat", 1) for r in every})
+        results = [r for r in every if r.get("repeat", 1) == 1]
         supported = [r for r in results if not r["should_refuse"]]
         unsupported = [r for r in results if r["should_refuse"]]
         by_cat: dict[str, dict] = defaultdict(lambda: Counter())
@@ -80,6 +107,18 @@ def summarise(path: Path) -> dict:
             "first_loss": Counter(first_loss(r) for r in results),
             "cases": {r["id"]: first_loss(r) for r in results},
             "by_category": {k: dict(v) for k, v in by_cat.items()},
+            "repeats": len(repeats),
+            "final_complete_by_repeat": spread([sum(r["accepted_evidence"]["all_sources_hit"] for r in every
+                                                    if r.get("repeat", 1) == k and not r["should_refuse"]) for k in repeats]),
+            "mrr_at_5": {stage: round(statistics.mean(r[stage].get("reciprocal_rank_at_5") or 0 for r in supported), 3) if supported else None
+                         for stage in ("raw_retrieval", "reranked_retrieval")},
+            # Timings pool every repeat; p50 per repeat, then mean and range across repeats.
+            "latency_p50_ms": spread([1000 * pct([r["latency_seconds"] for r in every if r.get("repeat", 1) == k], 0.5) for k in repeats]),
+            "latency_p95_ms": spread([1000 * pct([r["latency_seconds"] for r in every if r.get("repeat", 1) == k], 0.95) for k in repeats]),
+            "stage_p50_ms": {name: spread([pct(values, 0.5) for k in repeats
+                                           if (values := [v for r in every if r.get("repeat", 1) == k
+                                                          and (v := stage_timing(r, name)) is not None])])
+                             for name in STAGE_TIMINGS},
             "latency_p50_s": round(pct(latencies, 0.5), 3),
             "latency_p95_s": round(pct(latencies, 0.95), 3),
             "mean_candidates": round(statistics.mean(r["candidate_count"] for r in results), 1),
@@ -100,6 +139,14 @@ def markdown(summaries: list[dict]) -> str:
             lines.append(f"| {mode} | {m['complete']['raw_retrieval']}/{n} | {m['complete']['reranked_retrieval']}/{n} | {m['complete']['accepted_evidence']}/{n} | "
                          f"{m['page_recall']['accepted_evidence']} | {m['phrases'][0]}/{m['phrases'][1]} | {m['false_refusals']} | "
                          f"{', '.join(m['admitted_unsupported']) or '—'} | {', '.join(m['homonym_cited']) or '—'} | {m['latency_p50_s']}s / {m['latency_p95_s']}s | {m['rerank_calls']} | {m['prerequisite_lookups']} |")
+        lines += ["", "Ranking quality and timings (p50 per repeat; mean with range across repeats):", "",
+                  "| Mode | Repeats | Final complete | MRR@5 raw | MRR@5 reranked | Total p50 | Total p95 | Graph | Vector search | Retrieve (all) | Rerank | Evidence |",
+                  "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
+        for mode, m in s["modes"].items():
+            st = m["stage_p50_ms"]
+            lines.append(f"| {mode} | {m['repeats']} | {fmt_spread(m['final_complete_by_repeat'])}/{m['supported']} | {m['mrr_at_5']['raw_retrieval']} | "
+                         f"{m['mrr_at_5']['reranked_retrieval']} | {fmt_spread(m['latency_p50_ms'], ' ms')} | {fmt_spread(m['latency_p95_ms'], ' ms')} | "
+                         + " | ".join(fmt_spread(st[name], " ms") for name in STAGE_TIMINGS) + " |")
         lines += ["", "First failing stage per question:", "", "| Mode | " + " | ".join(sorted({k for m in s["modes"].values() for k in m["first_loss"]})) + " |",
                   "| --- |" + " ---: |" * len({k for m in s["modes"].values() for k in m["first_loss"]})]
         keys = sorted({k for m in s["modes"].values() for k in m["first_loss"]})
