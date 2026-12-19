@@ -1,0 +1,171 @@
+{
+  "name": "Held-out exact-term questions for hybrid search v1",
+  "annotation_note": "Authored and labelled 2026-12-20 before adding keyword (BM25) search. Short questions built around rare exact terms (protocol names, acronyms, header names). Run with --fixture-corpus evaluation/course-graph-dependent.json so the networking, database and ML lessons join the computing and equipment PDFs and the synthetic distractors. All questions are split held_out.",
+  "questions": [
+    {
+      "id": "w01",
+      "question": "What does Anycast do?",
+      "category": "exact_term",
+      "split": "held_out",
+      "should_refuse": false,
+      "expected_document": "networking-basics.pdf",
+      "expected_page": 4,
+      "expected_passage_fragments": [
+        "share one address"
+      ]
+    },
+    {
+      "id": "w02",
+      "question": "What do BGP and OSPF exchange?",
+      "category": "exact_term",
+      "split": "held_out",
+      "should_refuse": false,
+      "expected_document": "networking-basics.pdf",
+      "expected_page": 3,
+      "expected_passage_fragments": [
+        "reachability information"
+      ]
+    },
+    {
+      "id": "w03",
+      "question": "Which index type supports range queries?",
+      "category": "exact_term",
+      "split": "held_out",
+      "should_refuse": false,
+      "expected_document": "database-design.pdf",
+      "expected_page": 5,
+      "expected_passage_fragments": [
+        "B-tree"
+      ]
+    },
+    {
+      "id": "w04",
+      "question": "What does an L1 penalty do?",
+      "category": "exact_term",
+      "split": "held_out",
+      "should_refuse": false,
+      "expected_document": "ml-foundations.pdf",
+      "expected_page": 6,
+      "expected_passage_fragments": [
+        "exactly to zero"
+      ]
+    },
+    {
+      "id": "w05",
+      "question": "What does Dropout do during training?",
+      "category": "exact_term",
+      "split": "held_out",
+      "should_refuse": false,
+      "expected_document": "ml-foundations.pdf",
+      "expected_page": 6,
+      "expected_passage_fragments": [
+        "randomly disables units"
+      ]
+    },
+    {
+      "id": "w06",
+      "question": "What does traceroute list?",
+      "category": "exact_term",
+      "split": "held_out",
+      "should_refuse": false,
+      "expected_document": "networking-basics.pdf",
+      "expected_page": 6,
+      "expected_passage_fragments": [
+        "intermediate hops"
+      ]
+    },
+    {
+      "id": "w07",
+      "question": "What does an ETag support?",
+      "category": "exact_term",
+      "split": "held_out",
+      "should_refuse": false,
+      "expected_document": "web-foundations.pdf",
+      "expected_page": 5,
+      "expected_passage_fragments": [
+        "conditional requests"
+      ]
+    },
+    {
+      "id": "w08",
+      "question": "What does no-store do in Cache-Control?",
+      "category": "exact_term",
+      "split": "held_out",
+      "should_refuse": false,
+      "expected_document": "web-foundations.pdf",
+      "expected_page": 5,
+      "expected_passage_fragments": [
+        "prohibit storage"
+      ]
+    },
+    {
+      "id": "w09",
+      "question": "What does HttpOnly prevent?",
+      "category": "exact_term",
+      "split": "held_out",
+      "should_refuse": false,
+      "expected_document": "identity-security.pdf",
+      "expected_page": 4,
+      "expected_passage_fragments": [
+        "page JavaScript"
+      ]
+    },
+    {
+      "id": "w10",
+      "question": "What does a stateful firewall track?",
+      "category": "exact_term",
+      "split": "held_out",
+      "should_refuse": false,
+      "expected_document": "networking-basics.pdf",
+      "expected_page": 5,
+      "expected_passage_fragments": [
+        "tracks connections"
+      ]
+    },
+    {
+      "id": "w11",
+      "question": "How does point-in-time recovery work?",
+      "category": "exact_term",
+      "split": "held_out",
+      "should_refuse": false,
+      "expected_document": "database-design.pdf",
+      "expected_page": 6,
+      "expected_passage_fragments": [
+        "write-ahead log"
+      ]
+    },
+    {
+      "id": "w12",
+      "question": "What does the chain rule compute?",
+      "category": "exact_term",
+      "split": "held_out",
+      "should_refuse": false,
+      "expected_document": "ml-foundations.pdf",
+      "expected_page": 2,
+      "expected_passage_fragments": [
+        "composed function"
+      ]
+    },
+    {
+      "id": "w13",
+      "question": "What does the course say about QUIC?",
+      "category": "unsupported",
+      "split": "held_out",
+      "should_refuse": true
+    },
+    {
+      "id": "w14",
+      "question": "Which RAID level does the course recommend for backups?",
+      "category": "unsupported",
+      "split": "held_out",
+      "should_refuse": true
+    },
+    {
+      "id": "w15",
+      "question": "What does the course say about Kerberos tickets?",
+      "category": "unsupported",
+      "split": "held_out",
+      "should_refuse": true
+    }
+  ]
+}
