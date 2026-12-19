@@ -19,11 +19,13 @@ Rules here, on concept names only:
 from __future__ import annotations
 
 import re
+from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
 
 MAX_ANCHORS = 5
 MAX_PARTIAL_ANCHORS = 2
+_PROTOCOLS = frozenset({"http", "https", "dns", "tls", "ftp", "ftps"})
 
 _NAME_STOP = frozenset({"a", "an", "and", "of", "the", "in", "for", "to", "on", "with", "vs", "or"})
 # Words that name a kind of lesson rather than its subject; they never anchor alone.
@@ -51,10 +53,16 @@ def _stem(token: str) -> str:
     return token
 
 
-def stems(text: str) -> list[str]:
+def stems(text: str, acronyms: frozenset[str] = frozenset()) -> list[str]:
     """Lower-case word stems; acronyms ("HTTPS", "TLS") are kept whole."""
-    return [token.casefold() if len(token) >= 2 and token.isupper() else _stem(token.casefold())
-            for token in re.findall(r"[A-Za-z0-9]+", text)]
+    result = []
+    for token in re.findall(r"[A-Za-z0-9]+", text):
+        lower = token.casefold()
+        if lower in _PROTOCOLS or lower in acronyms or (len(token) >= 2 and token.isupper()):
+            result.append(lower)
+        else:
+            result.append(_stem(lower))
+    return result
 
 
 @dataclass(frozen=True)
@@ -65,44 +73,58 @@ class Anchor:
     span: tuple[int, int] | None  # token span in the question for phrase matches
 
 
-def _phrase_span(question: list[str], name: list[str]) -> tuple[int, int] | None:
-    width = len(name)
-    for start in range(len(question) - width + 1):
-        if question[start:start + width] == name:
-            return start, start + width
-    return None
-
-
 def select_anchors(question: str, concepts: Iterable[tuple[str, str]]) -> list[Anchor]:
     """Return the concepts the question is about, strongest first."""
-    question_stems = stems(question)
+    concepts = [(key, name) for key, name in concepts if key and name]
+    # Preserve graph acronyms even when the reader types them in lowercase.
+    # Otherwise the plural rule silently changes "https" to "http".
+    acronyms = frozenset(token.casefold() for _, name in concepts
+                         for token in re.findall(r"[A-Za-z0-9]+", name)
+                         if len(token) >= 2 and token.isupper())
+    question_stems = stems(question, acronyms)
+    positions = defaultdict(list)
+    for index, token in enumerate(question_stems):
+        positions[token].append(index)
+    phrases = {}
+    longest_at = [0] * len(question_stems)
     present = set(question_stems)
     full: list[Anchor] = []
     partial: list[Anchor] = []
     for concept_id, name in concepts:
-        if not concept_id or not name:
-            continue
-        name_stems = [token for token in stems(name) if token not in _NAME_STOP]
+        words = stems(name, acronyms)
+        name_stems = [token for token in words if token not in _NAME_STOP]
         if not name_stems:
             continue
-        span = _phrase_span(question_stems, name_stems)
-        if span is not None:
-            full.append(Anchor(concept_id, name, 100 + len(name_stems), span))
+        width = len(words)
+        spans = [(i, i + width) for i in positions.get(words[0], ())
+                 if question_stems[i:i + width] == words]
+        if spans:
+            phrases[concept_id, name] = spans
+            for start, end in spans:
+                longest_at[start] = max(longest_at[start], end)
         elif all(token in present for token in name_stems):
             full.append(Anchor(concept_id, name, 50 + len(name_stems), None))
         else:
             distinctive = [token for token in name_stems if token not in _GENERIC and len(token) >= 3]
-            matched = [token for token in distinctive if token in present]
+            matched = present.intersection(distinctive)
             # A single shared word ("cell", "rate") is not enough to anchor.
             if len(matched) >= 2 and len(matched) / len(name_stems) >= 0.5:
                 partial.append(Anchor(concept_id, name, 10 * len(matched) / len(name_stems), None))
+    # Suppress a shorter name only when *all* its occurrences are contained
+    # in longer matches. Equal spans in separate documents remain eligible.
+    previous_end = 0
+    visible = set()
+    for start, end in enumerate(longest_at):
+        if end > previous_end:
+            visible.add((start, end))
+            previous_end = end
+    for (concept_id, name), spans in phrases.items():
+        span = next((pair for pair in spans if pair in visible), None)
+        if span is not None:
+            full.append(Anchor(concept_id, name, 100 + span[1] - span[0], span))
     if full:
-        # Drop a phrase match lying inside a longer phrase match ("HTTP" in "HTTP Caching").
-        spans = [anchor.span for anchor in full if anchor.span is not None]
-        kept = [anchor for anchor in full if anchor.span is None or not any(
-            other != anchor.span and other[0] <= anchor.span[0] and anchor.span[1] <= other[1] for other in spans)]
-        kept.sort(key=lambda anchor: (-anchor.score, anchor.name.casefold(), anchor.concept_id))
-        return kept[:MAX_ANCHORS]
+        full.sort(key=lambda anchor: (-anchor.score, anchor.name.casefold(), anchor.concept_id))
+        return full[:MAX_ANCHORS]
     # Names that are generic on their own ("Learning Path") never anchor partially.
     partial.sort(key=lambda anchor: (-anchor.score, anchor.name.casefold(), anchor.concept_id))
     return partial[:MAX_PARTIAL_ANCHORS]

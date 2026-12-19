@@ -55,3 +55,30 @@ python -m unittest tests.test_concept_matching
 ```
 
 "Before" ran at `9934624`; "after" from the working tree that became this commit.
+
+## Release verification on top of b483288
+
+The release integrates the matching changes from 8453de2 without the separate
+heading experiment. The review added lowercase protocol handling, independent
+mentions inside comparisons and a distinct-word requirement for partial matches.
+For example, “compare HTTP caching with HTTP” now retains both concepts.
+
+- `python -m unittest discover -s tests` passed 923 tests. The matcher tests
+  check all 14 labelled cases directly against the authored page titles and
+  verify name cache invalidation on task and document changes.
+- Comparing the ordered names returned by `select_anchors` against 8453de2
+  gave identical results on 81 questions (22 multidoc, 22 graph-dependent,
+  23 frozen, and both seven-question anchor sets).
+- `python scripts/evaluate_retrieval_scaling.py --documents 10 --profiles identifier_10_verified --trace-evidence --output /private/tmp/cg-anchor-release`
+  used cached local models and in-memory Qdrant. Required sources passed 35/35,
+  refusals 10/10 and reranked MRR@5 was 0.9857. This check is vector-only.
+- `npm run test:frontend` passed 17 tests and `npm run build` succeeded.
+
+The graph benchmark tables above are from the submitted experiment. The
+release check used mocked graph sessions because local Docker was unavailable.
+No hosted inference or human answer review was performed.
+
+**Step 13 remains open.** On b07, the matcher finds Rate Limits, but
+`quantity_request` misses “exact requests-per-minute limit”. The passage
+mentions HTTP 429 without stating a numerical request limit. The quantity
+guard returns no refusal. A status code must not count as a supported rate.

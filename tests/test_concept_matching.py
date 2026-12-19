@@ -1,6 +1,7 @@
 """Choosing which concepts a question is about (graph anchors)."""
 
-import asyncio
+import json
+from pathlib import Path
 import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
@@ -28,6 +29,34 @@ class StemTests(unittest.TestCase):
 
 
 class AnchorSelectionTests(unittest.TestCase):
+    def test_acronyms_in_lowercase_and_mixed_case(self):
+        for wording in ("What is https?", "How does Https work?", "TLS before https?"):
+            self.assertEqual(anchors(wording), ["HTTPS"])
+        self.assertEqual(anchors("What is http?"), ["HTTP"])
+        self.assertFalse(select_anchors("Explain https", [("h", "HTTP")]))
+
+    def test_explicit_comparison_keeps_an_independent_mention(self):
+        for question in ("HTTP caching compared with HTTP", "Compare HTTP and HTTP caching"):
+            self.assertEqual(anchors(question), ["HTTP Caching", "HTTP"])
+        self.assertEqual(anchors("HTTP caching vs HTTP caching"), ["HTTP Caching"])
+        names = [("s", "Supply"), ("sd", "Supply and Demand")]
+        self.assertEqual([a.name for a in select_anchors("Supply and demand", names)], ["Supply and Demand"])
+
+    def test_partial_match_needs_different_words(self):
+        self.assertFalse(select_anchors("What is rate?", [("r", "Rate and Rate Changes")]))
+
+    def test_all_labelled_anchor_fixtures(self):
+        root = Path(__file__).resolve().parents[1] / "evaluation"
+        for suffix, course in (("cmp", "course"), ("frozen", "course-frozen-v1")):
+            docs = json.loads((root / f"{course}.json").read_text())["documents"]
+            names = [(p["title"], p["title"]) for doc in docs for p in doc["pages"]]
+            cases = json.loads((root / f"questions-anchor-holdout-{suffix}-v1.json").read_text())["questions"]
+            self.assertEqual(len(cases), 7)
+            for case in cases:
+                with self.subTest(question=case["id"]):
+                    matches = [item.name for item in select_anchors(case["question"], names)]
+                    self.assertCountEqual(matches, case["expected_anchors"])
+
     def test_shared_words_do_not_match_the_other_concept(self):
         self.assertEqual(anchors("How does a central bank raising interest rates affect borrowing?"), ["Interest Rates"])
         self.assertEqual(anchors("Besides temperature, what increases the rate of a chemical reaction?"), ["Reaction Rate"])
@@ -87,6 +116,19 @@ class AnchoredRetrievalTests(unittest.IsolatedAsyncioTestCase):
         await service.execute_graph_retrieval("What increases the reaction rate?", self._context())
         expansion = [parameters for cypher, parameters in calls if "$anchor_ids" in cypher]
         self.assertEqual(expansion[0]["anchor_ids"], ["rr"])
+
+    async def test_name_cache_follows_document_and_task_scope(self):
+        service, calls = self._service([("rr", "Reaction Rate")], [])
+        context = self._context()
+        await service.execute_graph_retrieval("Reaction Rate", context)
+        context.documents[0].task_id = "rebuild"
+        await service.execute_graph_retrieval("Reaction Rate", context)
+        context.document_ids = ["u2"]
+        context.documents[0].upload_id = "u2"
+        await service.execute_graph_retrieval("Reaction Rate", context)
+        names = [params for cypher, params in calls if "RETURN DISTINCT concept.id AS id" in cypher]
+        self.assertEqual([p["document_ids"] for p in names], [["u1"], ["u1"], ["u2"]])
+        self.assertTrue(all(p["course_ids"] == ["c"] for p in names))
 
     async def test_no_anchor_skips_expansion_and_names_are_cached(self):
         service, calls = self._service([("rr", "Reaction Rate")], [])
