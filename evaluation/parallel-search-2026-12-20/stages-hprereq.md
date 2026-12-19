@@ -1,22 +1,30 @@
-### p4-before-hprereq — Frozen corpus held-out prerequisite questions v1
+### p5-before-hprereq — Frozen corpus held-out prerequisite questions v1
 
 Graph: Authored reference graph (reference_edges in the course fixture). Controls extraction quality; does not measure LLM extraction.
 
-Commit `c93a457` · dataset sha256 `f54ef2df2c0f`
+Commit `227b0f6` · dataset sha256 `f54ef2df2c0f`
 
 | Mode | Raw complete | Rerank complete | Final complete | Page recall (final) | Phrases | False refusals | Gate admitted unsupported | Homonym cited | p50 / p95 | Rerank calls | Graph lookups |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- | ---: | ---: | ---: |
-| vector_only | 5/6 | 6/6 | 2/6 | 0.333 | 2/6 | 4 | — | — | 0.235s / 0.315s | 10 | 0 |
-| one_hop | 6/6 | 6/6 | 4/6 | 0.667 | 4/6 | 2 | — | — | 0.292s / 0.422s | 19 | 8 |
-| two_hop | 6/6 | 6/6 | 6/6 | 1.0 | 6/6 | 0 | — | — | 0.344s / 0.405s | 24 | 8 |
+| vector_only | 5/6 | 6/6 | 2/6 | 0.333 | 2/6 | 4 | — | — | 0.166s / 0.236s | 10 | 0 |
+| one_hop | 6/6 | 6/6 | 4/6 | 0.667 | 4/6 | 2 | — | — | 0.215s / 0.299s | 19 | 8 |
+| two_hop | 6/6 | 6/6 | 6/6 | 1.0 | 6/6 | 0 | — | — | 0.24s / 0.304s | 24 | 8 |
 
 Ranking quality and timings (p50 per repeat; mean with range across repeats):
 
 | Mode | Repeats | Final complete | MRR@5 raw | MRR@5 reranked | Total p50 | Total p95 | Graph | Vector search | Retrieve (all) | Rerank | Evidence |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| vector_only | 1 | 2/6 | 0.472 | 0.889 | 235.0 ms | 315.0 ms | 0.0 ms | 19.6 ms | 19.8 ms | 214.2 ms | 0.2 ms |
-| one_hop | 1 | 4/6 | 0.414 | 0.889 | 292.0 ms | 422.0 ms | 7.8 ms | 24.0 ms | 31.6 ms | 223.9 ms | 0.3 ms |
-| two_hop | 1 | 6/6 | 0.353 | 0.889 | 344.0 ms | 405.0 ms | 7.3 ms | 23.9 ms | 30.5 ms | 212.5 ms | 65.4 ms |
+| vector_only | 1 | 2/6 | 0.472 | 0.889 | 166.0 ms | 236.0 ms | 0.0 ms | 16.9 ms | 17.1 ms | 143.7 ms | 0.2 ms |
+| one_hop | 1 | 4/6 | 0.506 | 0.889 | 215.0 ms | 299.0 ms | 6.1 ms | 19.9 ms | 27.6 ms | 131.5 ms | 0.4 ms |
+| two_hop | 1 | 6/6 | 0.444 | 0.889 | 240.0 ms | 304.0 ms | 6.4 ms | 19.7 ms | 25.9 ms | 150.9 ms | 52.4 ms |
+
+Concept matching (query subgraph):
+
+| Mode | Mean matched concepts | Mean expanded prerequisites | Unsupported with a match | Labelled: right concept matched | Labelled: wrong matches (questions) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| vector_only | 0 | 0 | 0 | — | — |
+| one_hop | 1 | 0.8 | 4 | — | — |
+| two_hop | 1 | 1.4 | 4 | — | — |
 
 First failing stage per question:
 
@@ -29,25 +37,33 @@ First failing stage per question:
 Cases not complete in at least one mode: `p01` (vector_only: refused_supported); `p03` (vector_only: refused_supported); `p04` (vector_only: refused_supported, one_hop: refused_supported); `p06` (vector_only: refused_supported, one_hop: refused_supported)
 
 
-### p4-after-hprereq — Frozen corpus held-out prerequisite questions v1
+### p5-after-hprereq — Frozen corpus held-out prerequisite questions v1
 
 Graph: Authored reference graph (reference_edges in the course fixture). Controls extraction quality; does not measure LLM extraction.
 
-Commit `c93a457` · dataset sha256 `f54ef2df2c0f`
+Commit `227b0f6` · dataset sha256 `f54ef2df2c0f`
 
 | Mode | Raw complete | Rerank complete | Final complete | Page recall (final) | Phrases | False refusals | Gate admitted unsupported | Homonym cited | p50 / p95 | Rerank calls | Graph lookups |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- | ---: | ---: | ---: |
-| vector_only | 5/6 | 6/6 | 2/6 | 0.333 | 2/6 | 4 | — | — | 0.227s / 0.299s | 10 | 0 |
-| one_hop | 5/6 | 6/6 | 4/6 | 0.667 | 4/6 | 2 | — | — | 0.244s / 0.354s | 19 | 8 |
-| two_hop | 5/6 | 6/6 | 6/6 | 1.0 | 6/6 | 0 | — | — | 0.348s / 0.374s | 24 | 8 |
+| vector_only | 5/6 | 6/6 | 2/6 | 0.333 | 2/6 | 4 | — | — | 0.159s / 0.24s | 10 | 0 |
+| one_hop | 5/6 | 6/6 | 4/6 | 0.667 | 4/6 | 2 | — | — | 0.212s / 0.278s | 19 | 8 |
+| two_hop | 5/6 | 6/6 | 6/6 | 1.0 | 6/6 | 0 | — | — | 0.22s / 0.311s | 24 | 8 |
 
 Ranking quality and timings (p50 per repeat; mean with range across repeats):
 
 | Mode | Repeats | Final complete | MRR@5 raw | MRR@5 reranked | Total p50 | Total p95 | Graph | Vector search | Retrieve (all) | Rerank | Evidence |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| vector_only | 1 | 2/6 | 0.472 | 0.889 | 227.0 ms | 299.0 ms | 0.0 ms | 19.4 ms | 19.5 ms | 207.5 ms | 0.2 ms |
-| one_hop | 1 | 4/6 | 0.472 | 0.889 | 244.0 ms | 354.0 ms | 6.8 ms | 18.4 ms | 26.1 ms | 170.8 ms | 0.4 ms |
-| two_hop | 1 | 6/6 | 0.472 | 0.889 | 348.0 ms | 374.0 ms | 7.8 ms | 17.1 ms | 25.2 ms | 211.8 ms | 58.7 ms |
+| vector_only | 1 | 2/6 | 0.472 | 0.889 | 159.0 ms | 240.0 ms | 0.0 ms | 16.9 ms | 17.0 ms | 140.6 ms | 0.2 ms |
+| one_hop | 1 | 4/6 | 0.472 | 0.889 | 212.0 ms | 278.0 ms | 5.2 ms | 16.5 ms | 23.3 ms | 139.7 ms | 0.3 ms |
+| two_hop | 1 | 6/6 | 0.472 | 0.889 | 220.0 ms | 311.0 ms | 5.8 ms | 16.5 ms | 22.8 ms | 142.8 ms | 52.9 ms |
+
+Concept matching (query subgraph):
+
+| Mode | Mean matched concepts | Mean expanded prerequisites | Unsupported with a match | Labelled: right concept matched | Labelled: wrong matches (questions) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| vector_only | 0 | 0 | 0 | — | — |
+| one_hop | 1 | 0.8 | 4 | — | — |
+| two_hop | 1 | 1.4 | 4 | — | — |
 
 First failing stage per question:
 

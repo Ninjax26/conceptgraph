@@ -1,9 +1,9 @@
 [
   {
-    "fixture": "p4-before-hgd",
+    "fixture": "p5-before-hgd",
     "dataset": "Held-out heading-named questions, graph-dependent corpus v1",
     "graph_source": "Authored reference graph (reference_edges in the course fixture). Controls extraction quality; does not measure LLM extraction.",
-    "git_head": "c93a457bb9968105a6dc0c865e81f4d490706733",
+    "git_head": "227b0f6f070326530930bc258b7894dbc4f168cd",
     "dataset_sha256": "eaadbcbfd314f513b339bada3f98e5b0bd2809de5c6573ee7cc1f4f7ffe02eb3",
     "modes": {
       "vector_only": {
@@ -84,15 +84,15 @@
           "reranked_retrieval": 1.0
         },
         "latency_p50_ms": {
-          "mean": 281.0,
-          "min": 281.0,
-          "max": 281.0,
+          "mean": 160.0,
+          "min": 160.0,
+          "max": 160.0,
           "repeats": 1
         },
         "latency_p95_ms": {
-          "mean": 291.0,
-          "min": 291.0,
-          "max": 291.0,
+          "mean": 164.0,
+          "min": 164.0,
+          "max": 164.0,
           "repeats": 1
         },
         "stage_p50_ms": {
@@ -103,21 +103,21 @@
             "repeats": 1
           },
           "vector_ms": {
-            "mean": 21.9,
-            "min": 21.9,
-            "max": 21.9,
+            "mean": 16.3,
+            "min": 16.3,
+            "max": 16.3,
             "repeats": 1
           },
           "retrieve_ms": {
-            "mean": 22.1,
-            "min": 22.1,
-            "max": 22.1,
+            "mean": 16.4,
+            "min": 16.4,
+            "max": 16.4,
             "repeats": 1
           },
           "rerank_ms": {
-            "mean": 258.0,
-            "min": 258.0,
-            "max": 258.0,
+            "mean": 143.6,
+            "min": 143.6,
+            "max": 143.6,
             "repeats": 1
           },
           "evidence_ms": {
@@ -127,8 +127,17 @@
             "repeats": 1
           }
         },
-        "latency_p50_s": 0.281,
-        "latency_p95_s": 0.291,
+        "anchors": {
+          "mean_anchors": 0,
+          "mean_expanded_prerequisites": 0,
+          "unsupported_with_anchor": 0,
+          "labelled": 0,
+          "expected_anchor_hit": 0,
+          "wrong_anchors": 0,
+          "questions_with_wrong_anchor": 0
+        },
+        "latency_p50_s": 0.16,
+        "latency_p95_s": 0.164,
         "mean_candidates": 10,
         "rerank_calls": 12,
         "prerequisite_lookups": 0
@@ -207,55 +216,64 @@
           "repeats": 1
         },
         "mrr_at_5": {
-          "raw_retrieval": 0.889,
+          "raw_retrieval": 0.944,
           "reranked_retrieval": 1.0
         },
         "latency_p50_ms": {
-          "mean": 280.0,
-          "min": 280.0,
-          "max": 280.0,
+          "mean": 165.0,
+          "min": 165.0,
+          "max": 165.0,
           "repeats": 1
         },
         "latency_p95_ms": {
-          "mean": 300.0,
-          "min": 300.0,
-          "max": 300.0,
+          "mean": 181.0,
+          "min": 181.0,
+          "max": 181.0,
           "repeats": 1
         },
         "stage_p50_ms": {
           "graph_ms": {
-            "mean": 6.8,
-            "min": 6.8,
-            "max": 6.8,
+            "mean": 6.0,
+            "min": 6.0,
+            "max": 6.0,
             "repeats": 1
           },
           "vector_ms": {
-            "mean": 23.2,
-            "min": 23.2,
-            "max": 23.2,
+            "mean": 16.4,
+            "min": 16.4,
+            "max": 16.4,
             "repeats": 1
           },
           "retrieve_ms": {
-            "mean": 30.7,
-            "min": 30.7,
-            "max": 30.7,
+            "mean": 22.4,
+            "min": 22.4,
+            "max": 22.4,
             "repeats": 1
           },
           "rerank_ms": {
-            "mean": 246.5,
-            "min": 246.5,
-            "max": 246.5,
+            "mean": 142.5,
+            "min": 142.5,
+            "max": 142.5,
             "repeats": 1
           },
           "evidence_ms": {
-            "mean": 0.2,
-            "min": 0.2,
-            "max": 0.2,
+            "mean": 0.3,
+            "min": 0.3,
+            "max": 0.3,
             "repeats": 1
           }
         },
-        "latency_p50_s": 0.28,
-        "latency_p95_s": 0.3,
+        "anchors": {
+          "mean_anchors": 1,
+          "mean_expanded_prerequisites": 0.25,
+          "unsupported_with_anchor": 3,
+          "labelled": 0,
+          "expected_anchor_hit": 0,
+          "wrong_anchors": 0,
+          "questions_with_wrong_anchor": 0
+        },
+        "latency_p50_s": 0.165,
+        "latency_p95_s": 0.181,
         "mean_candidates": 10,
         "rerank_calls": 12,
         "prerequisite_lookups": 0
@@ -338,51 +356,60 @@
           "reranked_retrieval": 1.0
         },
         "latency_p50_ms": {
-          "mean": 279.0,
-          "min": 279.0,
-          "max": 279.0,
+          "mean": 172.0,
+          "min": 172.0,
+          "max": 172.0,
           "repeats": 1
         },
         "latency_p95_ms": {
-          "mean": 293.0,
-          "min": 293.0,
-          "max": 293.0,
+          "mean": 181.0,
+          "min": 181.0,
+          "max": 181.0,
           "repeats": 1
         },
         "stage_p50_ms": {
           "graph_ms": {
-            "mean": 6.5,
-            "min": 6.5,
-            "max": 6.5,
+            "mean": 5.8,
+            "min": 5.8,
+            "max": 5.8,
             "repeats": 1
           },
           "vector_ms": {
-            "mean": 22.3,
-            "min": 22.3,
-            "max": 22.3,
+            "mean": 16.6,
+            "min": 16.6,
+            "max": 16.6,
             "repeats": 1
           },
           "retrieve_ms": {
-            "mean": 28.7,
-            "min": 28.7,
-            "max": 28.7,
+            "mean": 22.1,
+            "min": 22.1,
+            "max": 22.1,
             "repeats": 1
           },
           "rerank_ms": {
-            "mean": 248.0,
-            "min": 248.0,
-            "max": 248.0,
+            "mean": 143.5,
+            "min": 143.5,
+            "max": 143.5,
             "repeats": 1
           },
           "evidence_ms": {
-            "mean": 0.3,
-            "min": 0.3,
-            "max": 0.3,
+            "mean": 0.2,
+            "min": 0.2,
+            "max": 0.2,
             "repeats": 1
           }
         },
-        "latency_p50_s": 0.279,
-        "latency_p95_s": 0.293,
+        "anchors": {
+          "mean_anchors": 1,
+          "mean_expanded_prerequisites": 0.33,
+          "unsupported_with_anchor": 3,
+          "labelled": 0,
+          "expected_anchor_hit": 0,
+          "wrong_anchors": 0,
+          "questions_with_wrong_anchor": 0
+        },
+        "latency_p50_s": 0.172,
+        "latency_p95_s": 0.181,
         "mean_candidates": 10,
         "rerank_calls": 12,
         "prerequisite_lookups": 0
@@ -390,10 +417,10 @@
     }
   },
   {
-    "fixture": "p4-after-hgd",
+    "fixture": "p5-after-hgd",
     "dataset": "Held-out heading-named questions, graph-dependent corpus v1",
     "graph_source": "Authored reference graph (reference_edges in the course fixture). Controls extraction quality; does not measure LLM extraction.",
-    "git_head": "c93a457bb9968105a6dc0c865e81f4d490706733",
+    "git_head": "227b0f6f070326530930bc258b7894dbc4f168cd",
     "dataset_sha256": "eaadbcbfd314f513b339bada3f98e5b0bd2809de5c6573ee7cc1f4f7ffe02eb3",
     "modes": {
       "vector_only": {
@@ -474,15 +501,15 @@
           "reranked_retrieval": 1.0
         },
         "latency_p50_ms": {
-          "mean": 181.0,
-          "min": 181.0,
-          "max": 181.0,
+          "mean": 180.0,
+          "min": 180.0,
+          "max": 180.0,
           "repeats": 1
         },
         "latency_p95_ms": {
-          "mean": 203.0,
-          "min": 203.0,
-          "max": 203.0,
+          "mean": 217.0,
+          "min": 217.0,
+          "max": 217.0,
           "repeats": 1
         },
         "stage_p50_ms": {
@@ -493,32 +520,41 @@
             "repeats": 1
           },
           "vector_ms": {
-            "mean": 18.4,
-            "min": 18.4,
-            "max": 18.4,
+            "mean": 21.2,
+            "min": 21.2,
+            "max": 21.2,
             "repeats": 1
           },
           "retrieve_ms": {
-            "mean": 18.4,
-            "min": 18.4,
-            "max": 18.4,
+            "mean": 21.3,
+            "min": 21.3,
+            "max": 21.3,
             "repeats": 1
           },
           "rerank_ms": {
-            "mean": 157.8,
-            "min": 157.8,
-            "max": 157.8,
+            "mean": 156.5,
+            "min": 156.5,
+            "max": 156.5,
             "repeats": 1
           },
           "evidence_ms": {
-            "mean": 0.2,
-            "min": 0.2,
-            "max": 0.2,
+            "mean": 0.3,
+            "min": 0.3,
+            "max": 0.3,
             "repeats": 1
           }
         },
-        "latency_p50_s": 0.181,
-        "latency_p95_s": 0.203,
+        "anchors": {
+          "mean_anchors": 0,
+          "mean_expanded_prerequisites": 0,
+          "unsupported_with_anchor": 0,
+          "labelled": 0,
+          "expected_anchor_hit": 0,
+          "wrong_anchors": 0,
+          "questions_with_wrong_anchor": 0
+        },
+        "latency_p50_s": 0.18,
+        "latency_p95_s": 0.217,
         "mean_candidates": 10,
         "rerank_calls": 12,
         "prerequisite_lookups": 0
@@ -601,51 +637,60 @@
           "reranked_retrieval": 1.0
         },
         "latency_p50_ms": {
-          "mean": 184.0,
-          "min": 184.0,
-          "max": 184.0,
+          "mean": 189.0,
+          "min": 189.0,
+          "max": 189.0,
           "repeats": 1
         },
         "latency_p95_ms": {
-          "mean": 206.0,
-          "min": 206.0,
-          "max": 206.0,
+          "mean": 213.0,
+          "min": 213.0,
+          "max": 213.0,
           "repeats": 1
         },
         "stage_p50_ms": {
           "graph_ms": {
-            "mean": 5.8,
-            "min": 5.8,
-            "max": 5.8,
+            "mean": 6.4,
+            "min": 6.4,
+            "max": 6.4,
             "repeats": 1
           },
           "vector_ms": {
-            "mean": 15.9,
-            "min": 15.9,
-            "max": 15.9,
+            "mean": 14.9,
+            "min": 14.9,
+            "max": 14.9,
             "repeats": 1
           },
           "retrieve_ms": {
-            "mean": 21.6,
-            "min": 21.6,
-            "max": 21.6,
+            "mean": 22.3,
+            "min": 22.3,
+            "max": 22.3,
             "repeats": 1
           },
           "rerank_ms": {
-            "mean": 157.2,
-            "min": 157.2,
-            "max": 157.2,
+            "mean": 163.4,
+            "min": 163.4,
+            "max": 163.4,
             "repeats": 1
           },
           "evidence_ms": {
-            "mean": 0.2,
-            "min": 0.2,
-            "max": 0.2,
+            "mean": 0.3,
+            "min": 0.3,
+            "max": 0.3,
             "repeats": 1
           }
         },
-        "latency_p50_s": 0.184,
-        "latency_p95_s": 0.206,
+        "anchors": {
+          "mean_anchors": 1,
+          "mean_expanded_prerequisites": 0.25,
+          "unsupported_with_anchor": 3,
+          "labelled": 0,
+          "expected_anchor_hit": 0,
+          "wrong_anchors": 0,
+          "questions_with_wrong_anchor": 0
+        },
+        "latency_p50_s": 0.189,
+        "latency_p95_s": 0.213,
         "mean_candidates": 10,
         "rerank_calls": 12,
         "prerequisite_lookups": 0
@@ -728,51 +773,60 @@
           "reranked_retrieval": 1.0
         },
         "latency_p50_ms": {
-          "mean": 185.0,
-          "min": 185.0,
-          "max": 185.0,
+          "mean": 182.0,
+          "min": 182.0,
+          "max": 182.0,
           "repeats": 1
         },
         "latency_p95_ms": {
-          "mean": 211.0,
-          "min": 211.0,
-          "max": 211.0,
+          "mean": 207.0,
+          "min": 207.0,
+          "max": 207.0,
           "repeats": 1
         },
         "stage_p50_ms": {
           "graph_ms": {
-            "mean": 6.5,
-            "min": 6.5,
-            "max": 6.5,
+            "mean": 5.6,
+            "min": 5.6,
+            "max": 5.6,
             "repeats": 1
           },
           "vector_ms": {
-            "mean": 15.1,
-            "min": 15.1,
-            "max": 15.1,
+            "mean": 17.3,
+            "min": 17.3,
+            "max": 17.3,
             "repeats": 1
           },
           "retrieve_ms": {
-            "mean": 23.0,
-            "min": 23.0,
-            "max": 23.0,
+            "mean": 24.3,
+            "min": 24.3,
+            "max": 24.3,
             "repeats": 1
           },
           "rerank_ms": {
-            "mean": 160.1,
-            "min": 160.1,
-            "max": 160.1,
+            "mean": 159.8,
+            "min": 159.8,
+            "max": 159.8,
             "repeats": 1
           },
           "evidence_ms": {
-            "mean": 0.2,
-            "min": 0.2,
-            "max": 0.2,
+            "mean": 0.3,
+            "min": 0.3,
+            "max": 0.3,
             "repeats": 1
           }
         },
-        "latency_p50_s": 0.185,
-        "latency_p95_s": 0.211,
+        "anchors": {
+          "mean_anchors": 1,
+          "mean_expanded_prerequisites": 0.33,
+          "unsupported_with_anchor": 3,
+          "labelled": 0,
+          "expected_anchor_hit": 0,
+          "wrong_anchors": 0,
+          "questions_with_wrong_anchor": 0
+        },
+        "latency_p50_s": 0.182,
+        "latency_p95_s": 0.207,
         "mean_candidates": 10,
         "rerank_calls": 12,
         "prerequisite_lookups": 0

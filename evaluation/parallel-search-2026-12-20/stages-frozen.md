@@ -1,22 +1,30 @@
-### p4-before-frozen — Frozen mixed-subject set v1
+### p5-before-frozen — Frozen mixed-subject set v1
 
 Graph: Authored reference graph (reference_edges in the course fixture). Controls extraction quality; does not measure LLM extraction.
 
-Commit `c93a457` · dataset sha256 `166d69e5b4e2`
+Commit `227b0f6` · dataset sha256 `166d69e5b4e2`
 
 | Mode | Raw complete | Rerank complete | Final complete | Page recall (final) | Phrases | False refusals | Gate admitted unsupported | Homonym cited | p50 / p95 | Rerank calls | Graph lookups |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- | ---: | ---: | ---: |
-| vector_only | 12/16 | 13/16 | 12/16 | 0.75 | 17/22 | 0 | — | — | 0.276s / 0.387s | 23 | 0 |
-| one_hop | 15/16 | 13/16 | 14/16 | 0.906 | 20/22 | 0 | — | — | 0.334s / 0.421s | 26 | 4 |
-| two_hop | 15/16 | 13/16 | 16/16 | 1.0 | 22/22 | 0 | — | — | 0.333s / 0.46s | 28 | 4 |
+| vector_only | 12/16 | 13/16 | 12/16 | 0.75 | 17/22 | 0 | — | — | 0.233s / 0.31s | 23 | 0 |
+| one_hop | 15/16 | 13/16 | 14/16 | 0.906 | 20/22 | 0 | — | — | 0.262s / 0.407s | 26 | 4 |
+| two_hop | 15/16 | 13/16 | 16/16 | 1.0 | 22/22 | 0 | — | — | 0.265s / 0.429s | 28 | 4 |
 
 Ranking quality and timings (p50 per repeat; mean with range across repeats):
 
 | Mode | Repeats | Final complete | MRR@5 raw | MRR@5 reranked | Total p50 | Total p95 | Graph | Vector search | Retrieve (all) | Rerank | Evidence |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| vector_only | 3 | 12/16 | 0.766 | 0.778 | 273.3 ms (264.0–280.0) | 379.0 ms (370.0–387.0) | 0.0 ms | 61.4 ms (60.6–62.6) | 61.6 ms (60.8–62.8) | 210.2 ms (198.7–218.0) | 0.2 ms |
-| one_hop | 3 | 14/16 | 0.745 | 0.778 | 321.7 ms (311.0–334.0) | 427.7 ms (421.0–439.0) | 50.5 ms (49.5–51.2) | 66.5 ms (64.5–68.2) | 118.6 ms (116.3–120.8) | 196.6 ms (189.3–201.7) | 0.2 ms |
-| two_hop | 3 | 16/16 | 0.745 | 0.778 | 336.3 ms (321.0–355.0) | 444.7 ms (426.0–460.0) | 50.5 ms (49.8–51.0) | 65.7 ms (64.1–66.8) | 117.5 ms (116.4–118.8) | 196.2 ms (187.3–209.0) | 0.3 ms (0.2–0.3) |
+| vector_only | 3 | 12/16 | 0.766 | 0.778 | 210.0 ms (196.0–233.0) | 279.3 ms (246.0–310.0) | 0.0 ms | 58.8 ms (57.1–61.0) | 59.0 ms (57.3–61.2) | 148.1 ms (138.1–166.1) | 0.3 ms (0.2–0.3) |
+| one_hop | 3 | 14/16 | 0.745 | 0.778 | 251.3 ms (243.0–262.0) | 368.3 ms (324.0–407.0) | 48.1 ms (47.4–48.8) | 61.9 ms (61.0–63.3) | 109.8 ms (108.6–110.7) | 149.1 ms (139.3–167.0) | 0.3 ms (0.2–0.3) |
+| two_hop | 3 | 16/16 | 0.745 | 0.778 | 251.0 ms (235.0–265.0) | 384.7 ms (343.0–429.0) | 48.0 ms (47.6–48.5) | 61.3 ms (59.3–63.9) | 109.4 ms (107.0–111.4) | 148.6 ms (135.6–158.4) | 0.3 ms |
+
+Concept matching (query subgraph):
+
+| Mode | Mean matched concepts | Mean expanded prerequisites | Unsupported with a match | Labelled: right concept matched | Labelled: wrong matches (questions) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| vector_only | 0 | 0 | 0 | — | — |
+| one_hop | 0.74 | 0.48 | 4 | — | — |
+| two_hop | 0.74 | 0.7 | 4 | — | — |
 
 First failing stage per question:
 
@@ -29,25 +37,33 @@ First failing stage per question:
 Cases not complete in at least one mode: `f10` (vector_only: raw_top5); `f11` (vector_only: raw_top5, one_hop: raw_top5); `f12` (vector_only: raw_top5, one_hop: rerank_top5); `f13` (vector_only: raw_top5)
 
 
-### p4-after-frozen — Frozen mixed-subject set v1
+### p5-after-frozen — Frozen mixed-subject set v1
 
 Graph: Authored reference graph (reference_edges in the course fixture). Controls extraction quality; does not measure LLM extraction.
 
-Commit `c93a457` · dataset sha256 `166d69e5b4e2`
+Commit `227b0f6` · dataset sha256 `166d69e5b4e2`
 
 | Mode | Raw complete | Rerank complete | Final complete | Page recall (final) | Phrases | False refusals | Gate admitted unsupported | Homonym cited | p50 / p95 | Rerank calls | Graph lookups |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- | ---: | ---: | ---: |
-| vector_only | 12/16 | 13/16 | 12/16 | 0.75 | 17/22 | 0 | — | — | 0.212s / 0.352s | 23 | 0 |
-| one_hop | 12/16 | 13/16 | 14/16 | 0.906 | 20/22 | 0 | — | — | 0.259s / 0.352s | 26 | 4 |
-| two_hop | 12/16 | 13/16 | 16/16 | 1.0 | 22/22 | 0 | — | — | 0.255s / 0.395s | 28 | 4 |
+| vector_only | 12/16 | 13/16 | 12/16 | 0.75 | 17/22 | 0 | — | — | 0.202s / 0.291s | 23 | 0 |
+| one_hop | 12/16 | 13/16 | 14/16 | 0.906 | 20/22 | 0 | — | — | 0.218s / 0.311s | 26 | 4 |
+| two_hop | 12/16 | 13/16 | 16/16 | 1.0 | 22/22 | 0 | — | — | 0.214s / 0.28s | 28 | 4 |
 
 Ranking quality and timings (p50 per repeat; mean with range across repeats):
 
 | Mode | Repeats | Final complete | MRR@5 raw | MRR@5 reranked | Total p50 | Total p95 | Graph | Vector search | Retrieve (all) | Rerank | Evidence |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| vector_only | 3 | 12/16 | 0.766 | 0.778 | 212.0 ms (210.0–214.0) | 331.7 ms (305.0–352.0) | 0.0 ms | 59.2 ms (57.8–61.2) | 59.3 ms (57.9–61.2) | 153.6 ms (152.4–155.1) | 0.2 ms |
-| one_hop | 3 | 14/16 | 0.766 | 0.778 | 247.0 ms (230.0–259.0) | 350.3 ms (339.0–360.0) | 47.8 ms (47.5–48.0) | 11.2 ms (10.9–11.8) | 59.3 ms (58.8–59.9) | 169.6 ms (160.6–180.9) | 0.2 ms (0.2–0.3) |
-| two_hop | 3 | 16/16 | 0.766 | 0.778 | 240.3 ms (232.0–255.0) | 373.7 ms (345.0–395.0) | 47.6 ms (47.3–47.8) | 12.2 ms (11.2–13.6) | 60.3 ms (59.7–60.9) | 164.2 ms (153.5–170.5) | 0.2 ms (0.2–0.3) |
+| vector_only | 3 | 12/16 | 0.766 | 0.778 | 211.3 ms (202.0–218.0) | 287.0 ms (268.0–302.0) | 0.0 ms | 58.1 ms (57.5–58.6) | 58.2 ms (57.6–58.7) | 150.7 ms (139.5–157.0) | 0.2 ms |
+| one_hop | 3 | 14/16 | 0.766 | 0.778 | 215.0 ms (209.0–218.0) | 300.0 ms (291.0–311.0) | 46.1 ms (45.9–46.3) | 40.2 ms (16.5–53.1) | 60.0 ms (59.2–60.4) | 146.0 ms (139.4–153.2) | 0.2 ms (0.2–0.3) |
+| two_hop | 3 | 16/16 | 0.766 | 0.778 | 217.0 ms (211.0–226.0) | 299.3 ms (280.0–326.0) | 46.0 ms (45.9–46.0) | 50.4 ms (50.1–50.6) | 58.7 ms (58.1–59.8) | 146.2 ms (144.5–148.6) | 0.3 ms |
+
+Concept matching (query subgraph):
+
+| Mode | Mean matched concepts | Mean expanded prerequisites | Unsupported with a match | Labelled: right concept matched | Labelled: wrong matches (questions) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| vector_only | 0 | 0 | 0 | — | — |
+| one_hop | 0.74 | 0.48 | 4 | — | — |
+| two_hop | 0.74 | 0.7 | 4 | — | — |
 
 First failing stage per question:
 

@@ -12,29 +12,33 @@ Current search already ranks the right page **first for every question at every 
 
 ### Results (offline, reference graph; main sets 3 repeats with 40 ms simulated per Qdrant/Neo4j call; held-out sets 1 repeat)
 
+Measured on `main` at `5c1babf` (with concept matching), comparing `RETRIEVAL_GRAPH_QUERY_EXPANSION=true` (before) with `false` (after).
+
 | Set | Final complete (vector / one hop / two hops) | Refusals / unsupported admitted | Raw retrieval complete, two hops |
 | --- | --- | --- | --- |
-| Original | 17/17/17 → unchanged | unchanged | 16 → 16 |
-| Graph-dependent | 6/12/18 → unchanged | unchanged | 13 → 12 |
+| Original | 17/17/17 → unchanged | unchanged | 17 → 16 |
+| Graph-dependent | 6/12/18 → unchanged | unchanged | 15 → 12 |
 | Frozen | 12/14/16 → unchanged | unchanged | 15 → 12 |
 | Held-out concept (frozen, computing) | unchanged | unchanged | 6 → 6, 6 → 6 |
 | Held-out prerequisite | 2/4/6 → unchanged | unchanged | 6 → 5 |
 | Held-out graph context | 0/4/4 → unchanged | unchanged | 4 → 3 |
 | Held-out heading, numeric | unchanged | unchanged | unchanged |
 
+**Citation lists:** 736 of 762 question runs cite exactly the same pages in the same order. Of the other 26, 18 cite the same pages in a different order (q14, f07, f09) and 8 drop one extra, unrequired citation: the HTTPS page for "What does a browser verify in a TLS certificate?" (q02) and the Osmosis page for an "immediately before osmosis" question (n04). Required pages are still cited in every case.
+
 Retrieval stage (median, mean of 3 repeats, two hops, 40 ms per call):
 
 | Set | Before | After | Question total before → after |
 | --- | --- | --- | --- |
-| Original | 121.6 ms | 62.9 ms | 417 → 364 ms |
-| Graph-dependent | 151.3 ms | 98.5 ms | 387 → 307 ms |
-| Frozen | 117.5 ms | 60.3 ms | 336 → 240 ms |
+| Original | 109.9 ms | 60.1 ms | 322 → 269 ms |
+| Graph-dependent | 148.0 ms | 96.0 ms | 325 → 272 ms |
+| Frozen | 109.4 ms | 58.7 ms | 251 → 217 ms |
 
 In production, where the profile measured graph retrieval at 361 ms before vector retrieval at 1,198 ms, overlapping them should save roughly the graph time on uncached questions; this is an estimate from the request structure, not a production measurement.
 
 ### Trade-off
 
-Appending prerequisite names helped raw search reach prerequisite pages (frozen two-hop 15 → 12, prerequisite held-out 6 → 5). Final evidence is unchanged because those pages are fetched by graph link and reranked anyway, but that path now carries the prerequisite cases alone. If an AI-built graph lacks source-chunk provenance for a concept, the old expansion was a fallback; re-check on AI-extracted graphs.
+Appending prerequisite names helped raw search reach prerequisite pages (graph-dependent and frozen two-hop 15 → 12, prerequisite held-out 6 → 5). Final evidence is unchanged because those pages are fetched by graph link and reranked anyway, but that path now carries the prerequisite cases alone. If an AI-built graph lacks source-chunk provenance for a concept, the old expansion was a fallback; re-check on AI-extracted graphs.
 
 ## Reproduce
 
@@ -45,4 +49,4 @@ RETRIEVAL_GRAPH_QUERY_EXPANSION=false python scripts/run_fixture_ablation.py --r
 python -m unittest tests.test_retrieval_round_trips
 ```
 
-The concept and heading held-out sets live on branch `perf-step1` (Steps 2–3, not yet on `main`) and were run from there.
+The heading held-out sets live on branch `perf-step1` (Step 2, not enabled) and were run from there.
