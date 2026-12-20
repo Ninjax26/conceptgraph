@@ -200,3 +200,45 @@ class ParallelSearchTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GraphProfileTests(unittest.IsolatedAsyncioTestCase):
+    async def test_graph_steps_are_timed_and_totals_use_their_own_session(self):
+        from app.services.query_profile import profile_query
+        opened = []
+
+        class Result:
+            def __init__(self, rows):
+                self.rows = rows
+
+            def __aiter__(self):
+                async def gen():
+                    for row in self.rows:
+                        yield row
+                return gen()
+
+        class Session:
+            async def __aenter__(self):
+                opened.append(self)
+                return self
+
+            async def __aexit__(self, *exc):
+                return False
+
+            async def run(self, cypher, parameters=None, **kwargs):
+                if "RETURN DISTINCT concept.id AS id" in cypher:
+                    return Result([{"id": "r", "name": "Routing"}])
+                return Result([])
+
+        service = RetrievalService(graph_driver=SimpleNamespace(session=lambda *a, **k: Session()), vector_client=SimpleNamespace())
+        service._fetch_graph_totals = AsyncMock(return_value={"total_nodes": 1, "total_edges": 0})
+        with profile_query() as values:
+            await service.execute_graph_retrieval("How does routing work?", _context())
+        self.assertEqual(len(opened), 2)
+        for key in ("graph_session_open_ms", "graph_concept_names_ms", "graph_expansion_ms", "graph_totals_ms"):
+            self.assertIn(key, values)
+        self.assertEqual(values["graph_names_miss"], 1)
+        with profile_query() as values:
+            await service.execute_graph_retrieval("How does routing work?", _context())
+        self.assertNotIn("graph_names_miss", values)
+        self.assertNotIn("graph_totals_miss", values)

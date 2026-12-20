@@ -19,7 +19,7 @@ from app.core.blocking import run_blocking_safely
 from app.core.config import settings
 from app.core.database import neo4j_driver, qdrant_client
 from app.core.probe_cache import SingleFlightCache
-from app.services.query_profile import record
+from app.services.query_profile import measure, record
 from app.services.concept_matching import select_anchors
 from app.services.graph_evidence import prerequisite_sources, wants_prerequisites
 from app.services.course_service import ReadyCourseContext
@@ -125,7 +125,9 @@ class RetrievalService:
         self._graph_cache = SingleFlightCache(max_entries=64)
 
     COLLECTION_CHECK_TTL_SECONDS = 60.0
-    GRAPH_CACHE_TTL_SECONDS = 120.0
+    # Keys change whenever an upload's task, counts or update time change, so
+    # the expiry only bounds staleness from changes outside upload records.
+    GRAPH_CACHE_TTL_SECONDS = 900.0
 
     @staticmethod
     def _graph_version(course_ids: list[str], document_ids: list[str], documents: Any = ()) -> str:
@@ -327,31 +329,57 @@ class RetrievalService:
         version = self._graph_version(context.graph_course_ids, context.document_ids,
                                       getattr(context, "documents", ()))
 
-        async with self.graph_driver.session() as session:
-            # Concept names change only with the graph, so they are read once per
-            # graph version; anchors are chosen from names, not descriptions.
-            names = await self._cached_graph_read("concept_names", version, lambda: self._fetch_concept_names(
-                session, context.graph_course_ids, context.document_ids))
-            anchors = select_anchors(question, names)
-            records = []
-            if anchors:
-                result = await session.run(cypher, {
-                    "course_ids": context.graph_course_ids,
-                    "document_ids": context.document_ids,
-                    "anchor_ids": [anchor.concept_id for anchor in anchors],
-                    "anchor_scores": {anchor.concept_id: anchor.score for anchor in anchors},
-                })
-                # `Result.data()` converts relationships into lossy tuples. Keep
-                # native Record values so relationship endpoints and properties survive.
-                records = [record async for record in result]
+        # Totals don't depend on the question: read them on their own session,
+        # alongside anchor selection and expansion, instead of after them.
+        async def read_totals() -> dict[str, int]:
+            async def fetch() -> dict[str, int]:
+                record("graph_totals_miss")
+                with measure("graph_totals"):
+                    async with self.graph_driver.session() as totals_session:
+                        return await self._fetch_graph_totals(
+                            totals_session, context.graph_course_ids, context.document_ids)
+            return await self._cached_graph_read("totals", version, fetch)
+        totals_task = asyncio.create_task(read_totals())
+        try:
+            with measure("graph_session_open"):
+                session_cm = self.graph_driver.session()
+                session = await session_cm.__aenter__()
+            try:
+                async def fetch_names():
+                    record("graph_names_miss")
+                    with measure("graph_concept_names"):
+                        return await self._fetch_concept_names(session, context.graph_course_ids, context.document_ids)
+                # Concept names change only with the graph, so they are read once per
+                # graph version; anchors are chosen from names, not descriptions.
+                names = await self._cached_graph_read("concept_names", version, fetch_names)
+                anchors = select_anchors(question, names)
+                records = []
+                if anchors:
+                    with measure("graph_expansion"):
+                        result = await session.run(cypher, {
+                            "course_ids": context.graph_course_ids,
+                            "document_ids": context.document_ids,
+                            "anchor_ids": [anchor.concept_id for anchor in anchors],
+                            "anchor_scores": {anchor.concept_id: anchor.score for anchor in anchors},
+                        })
+                        # `Result.data()` converts relationships into lossy tuples. Keep
+                        # native Record values so relationship endpoints and properties survive.
+                        records = [record async for record in result]
 
-            matched_query_anchor = bool(records)
-            if not matched_query_anchor:
-                records = await self._cached_graph_read("course_graph", version, lambda: self._fetch_course_graph(
-                    session, context.graph_course_ids, context.document_ids))
-
-            totals = await self._cached_graph_read("totals", version, lambda: self._fetch_graph_totals(
-                session, context.graph_course_ids, context.document_ids))
+                matched_query_anchor = bool(records)
+                if not matched_query_anchor:
+                    async def fetch_course_graph():
+                        record("graph_course_graph_miss")
+                        with measure("graph_course_graph"):
+                            return await self._fetch_course_graph(
+                                session, context.graph_course_ids, context.document_ids)
+                    records = await self._cached_graph_read("course_graph", version, fetch_course_graph)
+            finally:
+                await session_cm.__aexit__(None, None, None)
+            totals = await totals_task
+        except BaseException:
+            totals_task.cancel()
+            raise
 
         graph_result = self._build_graph_result(
             records,

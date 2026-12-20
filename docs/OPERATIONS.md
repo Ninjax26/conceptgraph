@@ -180,3 +180,7 @@ expanded query. The evidence cache separates these two settings. Graph and
 vector times overlap. Read `retrieval_total_ms` for elapsed retrieval time
 and `graph_vector_overlap_ms` for the shared interval. Overlap includes
 budget admission and waiting, so it does not measure time saved directly.
+
+### Graph retrieval timings
+
+The query profile splits graph retrieval into `graph_session_open_ms`, `graph_concept_names_ms`, `graph_expansion_ms`, `graph_course_graph_ms` and `graph_totals_ms`; `graph_names_miss`, `graph_totals_miss` and `graph_course_graph_miss` count cache misses. Concept names, course-graph totals and the fallback course graph are cached for 15 minutes per graph version (each ready upload's task, counts and update time), and totals are read on their own session alongside anchor selection and expansion. A slow first question with misses points to Neo4j round trips; a slow `graph_session_open_ms` points to connection setup after idle.
