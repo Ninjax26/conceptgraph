@@ -10,6 +10,9 @@ REFUSAL_TEXT = "I could not find enough reliable course content to answer this c
 _REFERENCE = re.compile(r"\[\s*Source\b[^\]\n]*(?:\]|(?=\n|$))|【\s*Source\b[^】\n]*(?:】|(?=\n|$))", re.I)
 _LABEL = re.compile(r"\[Source\s+([0-9]{1,9})(?:,\s*p\.\s*([0-9]{1,9}))?\]", re.I)
 
+# Adjacent labels on one line form one citation group, whatever the spacing
+# (models sometimes separate them with no-break spaces).
+_CITATION_GROUP = re.compile(r"(?:\[Source\s+\d+(?:,\s*p\.\s*\d+)?\][^\S\n]*)+", re.I)
 _TYPOGRAPHIC_LABEL = re.compile(r"【Source[^】\n]*】", re.I)
 
 
@@ -204,10 +207,15 @@ def _assigned_values(text: str, units: set[str]) -> set[tuple[str, str, str]]:
 
 def has_unverified_detail(answer: str, question: str, sources: list[dict[str, Any]]) -> bool:
     """Check explicit claim forms; ordinary semantic support needs review."""
+    return unverified_detail_reason(answer, question, sources) is not None
+
+
+def unverified_detail_reason(answer: str, question: str, sources: list[dict[str, Any]]) -> str | None:
+    """Name the first check an answer fails, or None. Codes only; never answer text."""
     refs = citation_references(answer, sources)
     indices = {ref["index"] - 1 for ref in refs if ref["page_valid"]}
     if not indices:
-        return False
+        return None
     passages = [" ".join(str(sources[index].get("supporting_passage") or "").split())
                 for index in sorted(indices)]
     # Keep adjacent citations together. Bind each preceding block of claims to
@@ -216,35 +224,87 @@ def has_unverified_detail(answer: str, question: str, sources: list[dict[str, An
     requested, units = _comparison_request(question)
     covered = set()
     end = 0
-    for group in re.finditer(r"(?:\[Source\s+\d+(?:,\s*p\.\s*\d+)?\][ \t]*)+", normalized, re.I):
+    for group in _CITATION_GROUP.finditer(normalized):
         claim = normalized[end:group.start()]
         end = group.end()
         cited = [sources[int(label[1]) - 1]["supporting_passage"] for label in _LABEL.finditer(group[0])
                  if 1 <= int(label[1]) <= len(sources)]
         if contradicts_citations(claim, cited):
-            return True
+            return "contradicts_citation"
         # The reader's number may be repeated to explain that it is undocumented.
         unsupported = re.fullmatch(r"\W*(?:error\s+)?\d+\s+is\s+not\s+(?:covered|documented|specified)\W*", claim, re.I)
         if unverified_figures(claim, question if unsupported else "", cited):
-            return True
+            return "figure_not_in_citation"
         if _measurements(claim) - set().union(*(_measurements(text) for text in cited)):
-            return True
+            return "measurement_not_in_citation"
         if requested:
             assignments = _assigned_values(claim, units)
             supported = set().union(*(_assigned_values(text, units) for text in cited))
             if assignments - supported:
-                return True
+                return "compared_value_not_in_citation"
             covered.update(subject for subject, _, _ in assignments)
     if requested - covered:
-        return True
+        return "compared_subject_uncovered"
     if unverified_figures(normalized[end:], "", []):
-        return True
+        return "uncited_figure"
     body = " ".join(_REFERENCE.sub("", answer).split())
     # A transport or protocol named by the reader may be discussed as missing.
     for term in _PROTOCOL_DETAIL.findall(body):
         literal = re.compile(rf"(?<!\w){re.escape(term)}(?!\w)", re.IGNORECASE)
         if not literal.search(question) and not any(literal.search(passage) for passage in passages):
-            return True
-    return bool(_EVIDENCE_ASSURANCE.search(body) and not any(
-        _EVIDENCE_ASSURANCE.search(passage) for passage in passages
-    ))
+            return "protocol_not_in_citation"
+    if _EVIDENCE_ASSURANCE.search(body) and not any(_EVIDENCE_ASSURANCE.search(passage) for passage in passages):
+        return "evidence_overclaim"
+    return None
+
+
+def _label(index: int, sources: list[dict[str, Any]]) -> str:
+    page = sources[index - 1].get("page_number")
+    return f"[Source {index}, p. {page}]" if type(page) is int and page > 0 else f"[Source {index}]"
+
+
+def repair_figure_citations(answer: str, question: str, sources: list[dict[str, Any]]) -> str:
+    """Point a figure at the evidence passage that states it.
+
+    A generated sentence sometimes states a value that its own citation lacks
+    while another supplied passage states it ("…every 60 days [Source 1]" when
+    Source 2 has the interval). Add the missing source label to that sentence's
+    citation group. Figures that no supplied passage states are left alone, so
+    the unverified-detail check still rejects them. Never removes or rewrites text.
+    """
+    normalized = normalize_citation_labels(answer)
+    passages = [str(source.get("supporting_passage") or "") for source in sources]
+    pieces, end = [], 0
+
+    def additions(claim: str, cited_indices: set[int], allow_question: bool) -> list[int]:
+        cited = [passages[i - 1] for i in cited_indices if 1 <= i <= len(passages)]
+        missing = unverified_figures(claim, question if allow_question else "", cited)
+        missing |= {amount for amount, unit in _measurements(claim)
+                    if (amount, unit) not in set().union(*(_measurements(text) for text in cited))}
+        added: list[int] = []
+        for figure in sorted(missing):
+            holders = [i for i in range(1, len(passages) + 1)
+                       if i not in cited_indices and figure in _figures(passages[i - 1])]
+            if not holders:
+                return []  # A value no passage states: leave it for the check to reject.
+            if not any(i in added for i in holders):
+                added.append(holders[0])
+        return added
+
+    for group in _CITATION_GROUP.finditer(normalized):
+        claim = normalized[end:group.start()]
+        cited_indices = {int(label[1]) for label in _LABEL.finditer(group[0])}
+        unsupported = re.fullmatch(r"\W*(?:error\s+)?\d+\s+is\s+not\s+(?:covered|documented|specified)\W*", claim, re.I)
+        extra = additions(claim, cited_indices, bool(unsupported))
+        text = group[0]
+        if extra:
+            trailing = text[len(text.rstrip()):]
+            text = text.rstrip() + "".join(_label(i, sources) for i in extra) + trailing
+        pieces += [claim, text]
+        end = group.end()
+    tail = normalized[end:]
+    extra = additions(tail, set(), False) if tail.strip() else []
+    if extra:
+        stripped = tail.rstrip()
+        tail = stripped + " " + "".join(_label(i, sources) for i in extra) + tail[len(stripped):]
+    return "".join(pieces) + tail

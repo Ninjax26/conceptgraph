@@ -22,7 +22,10 @@ from app.core.exceptions import (
     LLMProviderRequestError,
     LLMProviderUnavailableError,
 )
-from app.services.answer_contract import REFUSAL_TEXT, answer_contract_error, has_unverified_detail, normalize_citation_labels
+from app.services.answer_contract import (
+    REFUSAL_TEXT, answer_contract_error, normalize_citation_labels,
+    repair_figure_citations, unverified_detail_reason,
+)
 from app.services.retrieval_candidates import EVIDENCE_PASSAGE_LIMIT
 from app.services.cerebras_service import cerebras_service
 from app.services.gemini_service import gemini_service
@@ -79,13 +82,27 @@ class SynthesisService:
         sources: list[dict[str, Any]],
     ) -> GenerationResult:
         result = await self._generate_with_metadata(question, graph_context, sources)
-        if result.provider_used != "evidence_fallback" and has_unverified_detail(result.answer, question, sources):
-            provider_metrics.record_evidence_fallback()
-            return GenerationResult(
-                self._grounded_evidence_fallback(sources, unverified_detail=True),
-                "evidence_fallback", result.failover_used, result.failover_reason,
-            )
-        return result
+        if result.provider_used == "evidence_fallback":
+            return result
+        reason = unverified_detail_reason(result.answer, question, sources)
+        if reason is None:
+            return result
+        # A figure stated by another supplied passage only needs its citation
+        # pointed at that passage; a figure no passage states still falls back.
+        repaired = repair_figure_citations(result.answer, question, sources)
+        if (repaired != normalize_citation_labels(result.answer)
+                and unverified_detail_reason(repaired, question, sources) is None
+                and answer_contract_error(repaired, question, sources) is None):
+            logger.info("Generated answer kept after adding missing figure citations (%s)", reason)
+            return GenerationResult(repaired, result.provider_used, result.failover_used, result.failover_reason)
+        logger.info("Generated answer replaced by cited excerpts: %s", reason)
+        provider_metrics.record_evidence_fallback()
+        return GenerationResult(
+            self._grounded_evidence_fallback(sources, unverified_detail=True),
+            "evidence_fallback", result.failover_used,
+            # Check code only, so production fallbacks can be diagnosed without answer text.
+            f"unverified_detail:{reason}",
+        )
 
     async def _generate_with_metadata(
         self, question: str, graph_context: list[dict[str, Any]], sources: list[dict[str, Any]],
