@@ -15,6 +15,7 @@ from qdrant_client import QdrantClient
 from qdrant_client.http.exceptions import UnexpectedResponse
 from qdrant_client.models import Document, FieldCondition, Filter, MatchAny, MatchValue
 
+from app.core.blocking import run_blocking_safely
 from app.core.config import settings
 from app.core.database import neo4j_driver, qdrant_client
 from app.core.probe_cache import SingleFlightCache
@@ -158,33 +159,33 @@ class RetrievalService:
             self._vector_scope_filter(context.document_ids, document_tasks)
             vector_scope["document_tasks"] = document_tasks
         mode = RetrievalMode(retrieval_mode)
-        # The exact-identifier lookup doesn't depend on the graph: start it now
-        # so its round trip overlaps graph retrieval instead of following it.
-        identifier_task = None
-        search_task = None
-        search_timing: dict[str, float] = {}
         retrieval_metadata: dict[str, Any] = {"candidate_limit": top_k}
-        if not settings.retrieval_graph_query_expansion and getattr(context, "document_ids", None):
-            # Without prerequisite names in the query, the dense search no longer
-            # depends on the graph, so it runs alongside graph retrieval.
-            async def plain_search() -> list[Any]:
-                if settings.embedding_provider == "qdrant_cloud":
-                    await reserve_provider_request(
-                        "qdrant_cloud", operation="query_embedding",
-                        estimated_tokens=estimated_reservation(len(question), "query_embedding"),
-                    )
-                started = time.perf_counter()
-                found = await asyncio.to_thread(
-                    self.search_qdrant, question, [], [], context.document_ids, top_k,
-                    metadata=retrieval_metadata, **vector_scope,
+
+        async def search(one_hop, two_hop, identifier_lookup=None):
+            started = time.perf_counter()
+            if settings.embedding_provider == "qdrant_cloud" and context.document_ids:
+                expanded = self._build_expanded_query(question, one_hop, two_hop)
+                await reserve_provider_request(
+                    "qdrant_cloud", operation="query_embedding",
+                    estimated_tokens=estimated_reservation(len(expanded), "query_embedding"),
                 )
-                search_timing["search_wall_ms"] = round((time.perf_counter() - started) * 1000, 2)
-                return found
-            search_task = asyncio.create_task(plain_search())
-        elif getattr(context, "document_ids", None):
-            identifier_task = asyncio.create_task(asyncio.to_thread(
-                self.lookup_identifiers, question,
-                self._vector_scope_filter(context.document_ids, vector_scope.get("document_tasks")), top_k))
+            search_started = time.perf_counter()
+            chunks = await run_blocking_safely(
+                self.search_qdrant, question, one_hop, two_hop, context.document_ids, top_k,
+                metadata=retrieval_metadata, identifier_lookup=identifier_lookup, **vector_scope,
+            )
+            return chunks, started, search_started, time.perf_counter()
+
+        # The expanded query depends on graph output. In that mode only the
+        # identifier lookup can start early. Never issue two dense searches.
+        identifier_task = search_task = None
+        if getattr(context, "document_ids", None):
+            if settings.retrieval_graph_query_expansion:
+                identifier_task = asyncio.create_task(run_blocking_safely(
+                    self.lookup_identifiers, question,
+                    self._vector_scope_filter(context.document_ids, vector_scope.get("document_tasks")), top_k))
+            else:
+                search_task = asyncio.create_task(search([], []))
         graph_started = time.perf_counter()
         fallback_reason = None
         if mode is not RetrievalMode.VECTOR_ONLY:
@@ -196,9 +197,10 @@ class RetrievalService:
                     ), timeout=5.0,
                 )
             except asyncio.CancelledError:
-                for task in (identifier_task, search_task):
-                    if task is not None:
-                        task.cancel()
+                pending = [t for t in (identifier_task, search_task) if t is not None]
+                for task in pending:
+                    task.cancel()
+                await asyncio.gather(*pending, return_exceptions=True)
                 raise
             except Exception as exc:
                 logger.warning("Graph retrieval unavailable; using vector retrieval", exc_info=True)
@@ -231,38 +233,18 @@ class RetrievalService:
                     "fallback_reason": fallback_reason,
                     "filter_reason": "graph_unavailable",
                 })
-        graph_ms = round((time.perf_counter() - graph_started) * 1000, 2)
-        vector_started = time.perf_counter()
-        identifier_lookup = await identifier_task if identifier_task is not None else None
-        identifier_wait_ms = round((time.perf_counter() - vector_started) * 1000, 2)
+        graph_finished = time.perf_counter()
+        graph_ms = round((graph_finished - graph_started) * 1000, 2)
+        identifier_wait_ms = 0.0
         if search_task is not None:
-            chunks = await search_task
-            search_wall_ms = search_timing.get("search_wall_ms", 0.0)
-        elif settings.embedding_provider == "qdrant_cloud" and context.document_ids:
-            expanded_query = self._build_expanded_query(
-                question,
-                graph_result.one_hop_prerequisite_names,
-                graph_result.two_hop_prerequisite_names,
-            )
-            await reserve_provider_request(
-                "qdrant_cloud",
-                operation="query_embedding",
-                estimated_tokens=estimated_reservation(len(expanded_query), "query_embedding"),
-            )
-        if search_task is None:
-            search_started = time.perf_counter()
-            chunks = await asyncio.to_thread(
-                self.search_qdrant,
-                question,
-                graph_result.one_hop_prerequisite_names,
-                graph_result.two_hop_prerequisite_names,
-                context.document_ids,
-                top_k,
-                metadata=retrieval_metadata,
-                identifier_lookup=identifier_lookup,
-                **vector_scope,
-            )
-            search_wall_ms = round((time.perf_counter() - search_started) * 1000, 2)
+            chunks, vector_started, search_started, search_finished = await search_task
+        else:
+            lookup = await identifier_task if identifier_task is not None else None
+            identifier_wait_ms = round((time.perf_counter() - graph_finished) * 1000, 2)
+            chunks, vector_started, search_started, search_finished = await search(
+                graph_result.one_hop_prerequisite_names, graph_result.two_hop_prerequisite_names, lookup)
+        overlap = max(0.0, min(graph_finished, search_finished) - max(graph_started, vector_started))
+        search_wall_ms = round((search_finished - search_started) * 1000, 2)
         prerequisite_started = time.perf_counter()
         prerequisite_chunks: list[dict[str, Any]] = []
         prerequisites = (prerequisite_sources(graph_result.concepts, question)
@@ -279,12 +261,14 @@ class RetrievalService:
             except Exception:
                 record("graph_passage_failed")
                 logger.warning("Optional prerequisite passage lookup failed; continuing without it")
+        prerequisite_ms = (time.perf_counter() - prerequisite_started) * 1000
         graph_result.metadata.setdefault("graph_expansion", {})["prerequisite_passages"] = len(prerequisite_chunks)
         graph_result.metadata.update({
             "candidates": retrieval_metadata,
-            "timings": {"graph_ms": graph_ms, "vector_ms": round((time.perf_counter() - vector_started) * 1000, 2),
+            "timings": {"graph_ms": graph_ms, "vector_ms": round((search_finished - vector_started) * 1000 + identifier_wait_ms + prerequisite_ms, 2),
+                        "graph_vector_overlap_ms": round(overlap * 1000, 2),
                         "identifier_wait_ms": identifier_wait_ms, "search_wall_ms": search_wall_ms,
-                        "prerequisite_lookup_ms": round((time.perf_counter() - prerequisite_started) * 1000, 2),
+                        "prerequisite_lookup_ms": round(prerequisite_ms, 2),
                         **retrieval_metadata.get("timings", {})},
         })
         return {

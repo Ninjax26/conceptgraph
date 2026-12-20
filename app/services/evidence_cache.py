@@ -19,6 +19,7 @@ def scope_key(context, question, mode):
                          doc.graph_status, doc.graph_node_count, doc.graph_edge_count, doc.processed_chunk_count))
     scope = (context.course.id, context.graph_course_ids, versions, question, mode,
              settings.graph_projection_fencing_enabled, settings.retrieval_candidate_limit,
+             settings.retrieval_graph_query_expansion,
              settings.embedding_model_name, settings.rerank_model_name)
     return hashlib.sha256(json.dumps(scope).encode()).digest()
 

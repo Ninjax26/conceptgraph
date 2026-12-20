@@ -168,3 +168,14 @@ versions. Changed tasks or document updates invalidate reuse. Refusals and
 degraded retrieval are skipped. No generated answer is reused. A cache hit still
 consumes generation quota. Changes made directly to external indexes without a
 document update can take up to the cache lifetime to appear.
+
+### Parallel retrieval
+
+By default dense search uses the question alone and runs alongside Neo4j.
+Graph-linked prerequisite passages are still retrieved by chunk ID. If
+documents without prerequisite provenance lose useful context, set
+`RETRIEVAL_GRAPH_QUERY_EXPANSION=true` and restart to restore the sequential
+expanded query. The evidence cache separates these two settings. Graph and
+vector times overlap. Read `retrieval_total_ms` for elapsed retrieval time
+and `graph_vector_overlap_ms` for the shared interval. Overlap includes
+budget admission and waiting, so it does not measure time saved directly.

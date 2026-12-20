@@ -76,6 +76,8 @@ class DeliveryTests(unittest.IsolatedAsyncioTestCase):
     def test_scope_invalidation_and_expiry(self):
         ctx = context()
         key = scope_key(ctx, "q", "two_hop")
+        with patch.object(settings, "retrieval_graph_query_expansion", not settings.retrieval_graph_query_expansion):
+            self.assertNotEqual(key, scope_key(ctx, "q", "two_hop"))
         self.assertNotEqual(key, scope_key(ctx, "q", "one_hop"))
         self.assertNotEqual(key, scope_key(ctx, "Q", "two_hop"))
         ctx.course.id = "other"

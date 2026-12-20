@@ -1,6 +1,7 @@
 """Per-question round trips that don't change between questions are cached or overlapped."""
 
 import asyncio
+import threading
 import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
@@ -117,13 +118,8 @@ class IdentifierOverlapTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(service.search_qdrant.call_args.kwargs["identifier_lookup"], ([], [], None, 0.0))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class ParallelSearchTests(unittest.IsolatedAsyncioTestCase):
     async def _run(self, expansion):
-        from unittest.mock import patch
         events = []
         service = RetrievalService(graph_driver=SimpleNamespace(), vector_client=SimpleNamespace())
 
@@ -141,7 +137,10 @@ class ParallelSearchTests(unittest.IsolatedAsyncioTestCase):
         service.search_qdrant = search
         with patch("app.services.rag_service.settings.retrieval_graph_query_expansion", expansion), \
              patch("app.services.rag_service.settings.embedding_provider", "local"):
-            await service.retrieve("What is a CDN?", _context(), retrieval_mode="one_hop")
+            result = await service.retrieve("What is a CDN?", _context(), retrieval_mode="one_hop")
+            timing = result["graph_metadata"]["timings"]
+            self.assertGreaterEqual(timing["vector_ms"], timing["search_wall_ms"])
+            self.assertEqual(timing["graph_vector_overlap_ms"] > 0, not expansion)
         return events
 
     async def test_without_expansion_search_overlaps_graph_and_uses_the_plain_question(self):
@@ -149,3 +148,55 @@ class ParallelSearchTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_with_expansion_search_waits_for_prerequisite_names(self):
         self.assertEqual(await self._run(True), [("graph_done", ()), ("search", ("Routing",))])
+
+    @patch("app.services.rag_service.settings.retrieval_graph_query_expansion", False)
+    @patch("app.services.rag_service.settings.embedding_provider", "qdrant_cloud")
+    async def test_graph_timeout_reuses_reserved_scoped_search(self):
+        service = _service()
+        service.execute_graph_retrieval = AsyncMock(side_effect=TimeoutError())
+        service.search_qdrant = Mock(return_value=[{"text": "scoped"}])
+        with patch("app.services.rag_service.reserve_provider_request", new_callable=AsyncMock) as reserve, \
+             patch("app.services.rag_service.settings.graph_projection_fencing_enabled", True), \
+             self.assertLogs(level="WARNING"):
+            result = await service.retrieve("HTTP", _context())
+        reserve.assert_awaited_once()
+        service.search_qdrant.assert_called_once()
+        self.assertEqual(service.search_qdrant.call_args.kwargs["document_tasks"], {"u1": "t1"})
+        self.assertEqual(result["chunks"], [{"text": "scoped"}])
+        self.assertEqual(result["graph_metadata"]["fallback_reason"], "graph_timeout")
+
+    @patch("app.services.rag_service.settings.retrieval_graph_query_expansion", False)
+    @patch("app.services.rag_service.settings.embedding_provider", "local")
+    async def test_cancelled_graph_wait_drains_inflight_search(self):
+        service = _service()
+        started = asyncio.Event()
+        release = threading.Event()
+        finished = threading.Event()
+        loop = asyncio.get_running_loop()
+
+        def search(*args, **kwargs):
+            loop.call_soon_threadsafe(started.set)
+            release.wait(3)
+            finished.set()
+            return []
+
+        async def graph(**kwargs):
+            await asyncio.Event().wait()
+
+        service.search_qdrant = search
+        service.execute_graph_retrieval = graph
+        task = asyncio.create_task(service.retrieve("HTTP", _context()))
+        try:
+            await asyncio.wait_for(started.wait(), timeout=2)
+            task.cancel()
+            await asyncio.sleep(.01)
+            self.assertFalse(task.done())
+        finally:
+            release.set()
+        with self.assertRaises(asyncio.CancelledError):
+            await task
+        self.assertTrue(finished.is_set())
+
+
+if __name__ == "__main__":
+    unittest.main()
