@@ -1,258 +1,236 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { BookOpen, ChevronRight, Download, FileText, LockKeyhole, MessageSquareText, Network, Radio, ShieldAlert, Wrench } from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { LayoutGroup, motion, useReducedMotion } from "framer-motion";
+import { ArrowRight, Network, Radio, RotateCcw } from "lucide-react";
 
-import { AnswerBody, CitationRow, SourceList } from "@/components/evidence";
 import PdfPreviewModal from "@/components/PdfPreviewModal";
-import { Segmented, Spinner, Tabs } from "@/components/ui/primitives";
+import { ConceptRail } from "@/components/table/ConceptRail";
+import { PageReader } from "@/components/table/PageReader";
+import { pageKey, Sheet, type SheetMark, type SheetPage } from "@/components/table/Sheet";
+import { Threads } from "@/components/table/Threads";
+import { Dialog, Spinner } from "@/components/ui/primitives";
 import { useMediaQuery } from "@/lib/hooks";
-import { SAMPLES, sampleFileUrl, sampleGraph, sampleSources, useSampleCourse, type SampleId } from "@/lib/sample";
+import { SAMPLES, sampleFileUrl, sampleGraph, useSampleCourse, type SampleId } from "@/lib/sample";
+import { CLAIMS } from "@/lib/sampleClaims";
 import { cn } from "@/lib/utils";
 
 const ConceptGraphCanvas = lazy(() => import("@/components/ConceptGraphCanvas"));
 const LiveSampleCourse = lazy(() => import("@/components/PublicSampleCourse"));
 
+const FLY = { type: "spring", stiffness: 170, damping: 24, mass: 0.9 } as const;
+const TILT = [-1.4, 0.9, -0.6];
+const FIRST_LINE_MS = 950;
+const NEXT_LINE_MS = 480;
+
+/**
+ * The prepared sample: a table covered in the course's own pages. A question
+ * lifts the cited pages off the pile, marks the supporting sentences and ties
+ * each line of the answer to them.
+ */
 export default function SampleExplorer(): JSX.Element {
   const [sampleId, setSampleId] = useState<SampleId>(() =>
     new URLSearchParams(window.location.search).get("course") === "technical" ? "technical" : "computing");
   const sample = SAMPLES.find((item) => item.id === sampleId) ?? SAMPLES[0];
   const { course, error, reload } = useSampleCourse(sample.manifest);
   const [selected, setSelected] = useState(0);
-  const [activeCitation, setActiveCitation] = useState<number | null>(null);
+  const [replay, setReplay] = useState(0);
+  const [lines, setLines] = useState(0);
+  const [active, setActive] = useState<number | null>(null);
+  const [settled, setSettled] = useState(false);
+  const [reading, setReading] = useState<number | null>(null);
   const [preview, setPreview] = useState<{ url: string; title: string; excerpt?: string } | null>(null);
-  const [mobileTab, setMobileTab] = useState<"answer" | "map">("answer");
+  const [mapOpen, setMapOpen] = useState(false);
   const [showLive, setShowLive] = useState(false);
-  const wide = useMediaQuery("(min-width: 1280px)");
-  const small = !useMediaQuery("(min-width: 640px)");
+  const stage = useRef<HTMLDivElement>(null);
+  const reduced = useReducedMotion();
+  const wide = useMediaQuery("(min-width: 1100px)");
 
   const example = course?.saved_examples[selected];
-  const sources = useMemo(
-    () => sampleSources(course, example, (filename, page) => {
-      const passage = sampleSources(course, example).find((item) => item.documentName === filename && item.pageNumber === page)?.passage;
-      setPreview({ url: sampleFileUrl(filename, page), title: `${filename} · page ${page}`, excerpt: passage });
-    }),
-    [course, example],
-  );
-  function openCitation(index: number): void {
-    setActiveCitation(index);
-    sources.find((source) => source.index === index)?.onView?.();
-  }
-
+  const claims = useMemo(() => (example ? CLAIMS[example.question] ?? [{ text: example.answer }] : []), [example]);
+  const refusal = Boolean(example?.should_refuse);
+  const pages: SheetPage[] = useMemo(() => (course?.documents ?? []).flatMap((doc) => doc.pages.map((page, index) => ({
+    file: doc.filename, page: index + 1, title: page.title, text: page.text, scanned: page.extraction_method === "ocr",
+  }))), [course]);
+  // Cited pages in the order the answer cites them, once each.
+  const cited = useMemo(() => {
+    const keys = [...new Set((example?.sources ?? []).map(([file, page]) => pageKey(file, page)))];
+    return keys.map((key) => pages.find((page) => pageKey(page.file, page.page) === key)).filter((page): page is SheetPage => Boolean(page));
+  }, [example, pages]);
+  const citedKeys = useMemo(() => new Set(cited.map((page) => pageKey(page.file, page.page))), [cited]);
   const graph = useMemo(() => sampleGraph(course, example), [course, example]);
+  const threaded = useMemo(() => claims.flatMap((claim, index) => (claim.quote ? [index] : [])), [claims]);
 
-  useEffect(() => { setActiveCitation(null); }, [selected, sampleId]);
+  // Lines of the answer arrive one at a time, each pulling its thread.
+  useEffect(() => {
+    setActive(null);
+    if (!claims.length) return undefined;
+    setSettled(Boolean(reduced));
+    if (reduced) { setLines(claims.length); return undefined; }
+    setLines(0);
+    const timers = claims.map((_claim, index) => window.setTimeout(() => setLines(index + 1), FIRST_LINE_MS + index * NEXT_LINE_MS));
+    timers.push(window.setTimeout(() => setSettled(true), FIRST_LINE_MS + claims.length * NEXT_LINE_MS + 700));
+    return () => timers.forEach(window.clearTimeout);
+  }, [claims, reduced, replay]);
+
+  const choose = useCallback((index: number) => {
+    setSelected(index);
+    setReading(null);
+    setReplay((value) => value + 1);
+  }, []);
+  const count = course?.saved_examples.length ?? 0;
+  useEffect(() => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || document.querySelector("dialog[open]")) return;
+      if ((event.target as Element | null)?.closest?.("input, textarea, select, [role=radiogroup]")) return;
+      const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+      if (step && count) { event.preventDefault(); choose((selected + step + count) % count); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [choose, count, selected]);
 
   const chooseSample = (id: SampleId) => {
     if (id === sampleId) return;
     setSampleId(id);
     setSelected(0);
-    setPreview(null);
+    setReading(null);
     const url = new URL(window.location.href);
     if (id === "technical") url.searchParams.set("course", id); else url.searchParams.delete("course");
     window.history.replaceState(window.history.state, "", url);
   };
 
-  const questionRail = (
-    <nav aria-label="Saved questions" className="space-y-1">
-      {course?.saved_examples.map((item, index) => (
-        <button
-          key={item.question}
-          type="button"
-          aria-current={index === selected ? "true" : undefined}
-          onClick={() => { setSelected(index); setMobileTab("answer"); }}
-          className={cn(
-            "group flex w-full items-start gap-2.5 rounded-md px-2.5 py-2 text-left text-[13.5px] leading-5 transition-colors duration-100",
-            index === selected ? "bg-accent-soft text-ink" : "text-ink-secondary hover:bg-surface-hover hover:text-ink",
-          )}
-        >
-          {item.should_refuse
-            ? <ShieldAlert className={cn("mt-0.5 h-4 w-4 shrink-0", index === selected ? "text-accent" : "text-ink-muted")} aria-hidden="true" />
-            : <MessageSquareText className={cn("mt-0.5 h-4 w-4 shrink-0", index === selected ? "text-accent" : "text-ink-muted")} aria-hidden="true" />}
-          <span className="min-w-0 flex-1">
-            {item.question}
-            {item.should_refuse ? <span className="mt-1 block text-[11px] font-medium text-ink-muted">Refusal example</span> : null}
-          </span>
-        </button>
-      )) ?? Array.from({ length: 3 }, (_, index) => <div key={index} className="skeleton mx-2 my-2 h-9" />)}
-    </nav>
-  );
-
-  const documents = course ? (
-    <div>
-      <p className="eyebrow px-2.5">Source PDFs</p>
-      <ul className="mt-2 space-y-0.5">
-        {course.documents.map((doc) => (
-          <li key={doc.filename}>
-            <a href={sampleFileUrl(doc.filename)} download className="group flex items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] text-ink-secondary hover:bg-surface-hover hover:text-ink">
-              <FileText className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
-              <span className="min-w-0 flex-1 truncate">{doc.filename}</span>
-              <span className="shrink-0 font-mono text-[11px] text-ink-muted">{doc.pages.length}p</span>
-              <Download className="h-3.5 w-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" aria-hidden="true" />
-            </a>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-2 px-2.5 text-[11.5px] leading-5 text-ink-muted">Public fixtures. Uploading them in your workspace uses live quota.</p>
-    </div>
-  ) : null;
-
-  const answerPane = (
-    <AnimatePresence mode="wait" initial={false}>
-      {example ? (
-        <motion.article
-          key={`${sampleId}-${selected}`}
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -4 }}
-          transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-          className="mx-auto w-full max-w-[44rem] px-5 py-7 sm:px-8"
-          aria-labelledby="sample-question"
-        >
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="badge-neutral"><BookOpen className="h-3.5 w-3.5" aria-hidden="true" /> Prepared sample</span>
-            <span className="text-meta text-ink-muted">{example.should_refuse ? "Saved refusal example" : "Saved editorial answer"} · not a live result</span>
-          </div>
-          <h1 id="sample-question" className="mt-4 text-[26px] font-semibold leading-[1.2] tracking-[-0.02em] sm:text-[28px]">{example.question}</h1>
-          {example.should_refuse ? (
-            <div className="mt-5 rounded-lg border border-warning/30 bg-warning-soft/60 p-4">
-              <p className="flex items-center gap-2 text-[15px] font-semibold text-warning"><ShieldAlert className="h-4 w-4" aria-hidden="true" /> Not enough evidence</p>
-              <div className="mt-2 text-[15px] leading-7 text-ink"><AnswerBody answer={example.answer} sources={sources} /></div>
-              <p className="mt-2 text-meta text-ink-muted">The passages below were checked. They show why the requested fact can't be established; they are not an answer.</p>
-            </div>
-          ) : (
-            <div className="mt-5">
-              <AnswerBody answer={example.answer} sources={sources} activeIndex={activeCitation} onCitation={openCitation} />
-              <CitationRow sources={sources} activeIndex={activeCitation} onCitation={openCitation} label="Cited sources" />
-            </div>
-          )}
-          <section className="mt-8" aria-labelledby="sample-evidence">
-            <h2 id="sample-evidence" className="flex items-center gap-2 text-[15px] font-semibold">
-              {example.should_refuse ? "Passages checked" : "Evidence"}
-              <span className="tabular rounded bg-surface-muted px-1.5 text-[12px] text-ink-muted">{sources.length}</span>
-            </h2>
-            <div className="mt-3">
-              <SourceList sources={sources} activeIndex={activeCitation} onFocus={setActiveCitation} idPrefix="sample" />
-            </div>
-          </section>
-        </motion.article>
-      ) : (
-        <div className="grid h-full min-h-60 place-items-center text-sm text-ink-muted">
-          {error ? (
-            <p role="alert">The saved sample could not load. <button type="button" className="text-accent underline" onClick={reload}>Try again</button></p>
-          ) : <Spinner label="Loading saved examples…" />}
-        </div>
-      )}
-    </AnimatePresence>
-  );
-
-  const mapPane = example?.should_refuse ? (
-    <div className="grid h-full place-items-center p-8 text-center">
-      <div className="max-w-xs">
-        <Network className="mx-auto h-6 w-6 text-ink-muted" aria-hidden="true" />
-        <p className="mt-3 text-[15px] font-semibold">No graph for a refusal</p>
-        <p className="mt-1 text-sm leading-6 text-ink-secondary">The cited pages don't establish the requested fact, so no concept path is drawn.</p>
-      </div>
-    </div>
-  ) : (
-    <Suspense fallback={<div className="grid h-full place-items-center"><Spinner label="Loading concept map…" /></div>}>
-      <ConceptGraphCanvas
-        key={`${sampleId}:${selected}`}
-        layoutMode="breadthfirst"
-        nodes={graph.nodes}
-        edges={graph.edges}
-        caption="prepared illustration"
-        className="rounded-none border-0"
-        onOpenSource={(node) => {
-          if (!node.documentName || !node.pageNumber) return;
-          const passage = sources.find((item) => item.documentName === node.documentName && item.pageNumber === node.pageNumber)?.passage;
-          setPreview({ url: sampleFileUrl(node.documentName, node.pageNumber), title: `${node.documentName} · page ${node.pageNumber}`, excerpt: passage });
-        }}
-      />
-    </Suspense>
-  );
+  const marksFor = (page: SheetPage): SheetMark[] => claims.flatMap((claim, index) =>
+    (claim.quote && claim.file === page.file && claim.page === page.page ? [{ id: index, quote: claim.quote, on: index < lines, lit: active === index }] : []));
+  const openPdf = (page: SheetPage) => {
+    const quote = claims.find((claim) => claim.quote && claim.file === page.file && claim.page === page.page)?.quote;
+    setReading(null);
+    setPreview({ url: sampleFileUrl(page.file, page.page), title: `${page.file} · page ${page.page}`, excerpt: quote });
+  };
+  const readClaim = (index: number) => {
+    const claim = claims[index];
+    const at = pages.findIndex((page) => page.file === claim.file && page.page === claim.page);
+    if (at >= 0) setReading(at);
+  };
+  // While the answer arrives, the newest thread is on top; afterwards, the one being read.
+  const onTop = active ?? (!settled && lines > 0 && claims[lines - 1]?.quote ? lines - 1 : null);
+  const activeKey = active !== null && claims[active]?.file ? pageKey(claims[active].file!, claims[active].page!) : null;
+  // On phones the cited pages are a strip; bring the page in focus into view.
+  useEffect(() => {
+    if (wide || !activeKey) return;
+    const sheet = stage.current?.querySelector<HTMLElement>(`[data-sheet="${activeKey}"]`);
+    const strip = sheet?.parentElement;
+    if (sheet && strip) strip.scrollTo({ left: sheet.offsetLeft - (strip.clientWidth - sheet.clientWidth) / 2, behavior: reduced ? "auto" : "smooth" });
+  }, [activeKey, reduced, wide]);
 
   return (
-    <main className={cn("flex flex-col", wide ? "h-[calc(100dvh-56px)] min-h-[680px]" : "min-h-[calc(100dvh-56px)]")}>
-      <PdfPreviewModal isOpen={preview !== null} onClose={() => setPreview(null)} previewUrl={preview?.url ?? ""} title={preview?.title ?? "Source PDF"} excerpt={preview?.excerpt} />
-
-      {/* Course bar */}
-      <div className="border-b border-line bg-surface">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3 sm:px-5">
-          <Segmented
-            label="Sample course"
-            value={sampleId}
-            onChange={chooseSample}
-            options={[
-              { value: "computing", label: small ? "Computing" : "Computing Foundations", icon: BookOpen },
-              { value: "technical", label: small ? "Equipment" : "Equipment Documentation", icon: Wrench },
-            ]}
-          />
-          <p className="min-w-0 flex-1 text-meta text-ink-muted">
-            {sampleId === "technical"
-              ? "A fictional pump specification, maintenance guide and scanned inspection record. All values are illustrative."
-              : "Web protocols, access control and reliable software, in three short lessons."}
-          </p>
-          <a href="/dashboard" data-route className="btn-ghost btn-sm text-accent hover:text-accent">
-            <LockKeyhole className="h-3.5 w-3.5" aria-hidden="true" /> Ask your own questions
-          </a>
+    <main className="table-stage lapis-band">
+      <div className="table-top">
+        <div role="group" aria-label="Sample course" className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
+          {SAMPLES.map((item) => (
+            <button key={item.id} type="button" aria-pressed={item.id === sampleId} onClick={() => chooseSample(item.id)} className="table-course">{item.title}</button>
+          ))}
+        </div>
+        <div className="ml-auto flex flex-wrap items-center gap-1">
+          <button type="button" className="table-tool" onClick={() => setShowLive(true)}><Radio className="h-4 w-4" aria-hidden="true" /> Live course</button>
+          <button type="button" className="table-tool" onClick={() => setMapOpen(true)} disabled={!graph.nodes.length} title={graph.nodes.length ? undefined : "A refusal draws no map"}><Network className="h-4 w-4" aria-hidden="true" /> Concept map</button>
+          <a href="/dashboard" data-route className="table-cta">Use your own PDFs <ArrowRight className="h-4 w-4" aria-hidden="true" /></a>
         </div>
       </div>
 
-      {wide ? (
-        <div className="grid min-h-0 flex-1 grid-cols-[264px_minmax(440px,1.15fr)_minmax(340px,0.85fr)]">
-          <aside className="scroll-pane space-y-6 border-r border-line px-2.5 py-4" aria-label="Sample navigation">
-            <div>
-              <p className="eyebrow px-2.5">Saved questions</p>
-              <div className="mt-2">{questionRail}</div>
-            </div>
-            {documents}
-            <button type="button" onClick={() => setShowLive(true)} className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-[13px] text-ink-secondary hover:bg-surface-hover hover:text-ink">
-              <Radio className="h-4 w-4 text-ink-muted" aria-hidden="true" />
-              <span className="flex-1">Live uploaded course</span>
-              <ChevronRight className="h-4 w-4 text-ink-muted" aria-hidden="true" />
-            </button>
-          </aside>
-          <section className="scroll-pane bg-canvas" aria-label="Answer and evidence">{answerPane}</section>
-          <section className="flex min-h-0 flex-col border-l border-line bg-surface" aria-label="Concept map">
-            <div className="flex items-center gap-2 border-b border-line px-4 py-3">
-              <Network className="h-4 w-4 text-ink-muted" aria-hidden="true" />
-              <h2 className="text-[15px] font-semibold">Concept map</h2>
-              <span className="ml-auto text-meta text-ink-muted">Select a concept to trace it</span>
-            </div>
-            <div className="min-h-0 flex-1">{mapPane}</div>
-          </section>
+      {!course ? (
+        <div className="grid flex-1 place-items-center text-sm">
+          {error ? <p role="alert">The saved sample could not load. <button type="button" className="underline" onClick={reload}>Try again</button></p> : <Spinner label="Laying out the pages…" />}
         </div>
       ) : (
-        <div className="flex flex-1 flex-col">
-          <div className="border-b border-line bg-surface px-3 py-3">
-            <p className="eyebrow px-2.5">Saved questions</p>
-            <div className="mt-2">{questionRail}</div>
+        <LayoutGroup id={sampleId}>
+          <div ref={stage} className="table-body">
+            {wide ? <Threads stage={stage} ids={threaded} shown={lines} active={active} broken={refusal} signal={`${sampleId}:${selected}:${replay}`} /> : null}
+            {wide ? <Threads stage={stage} ids={onTop === null ? [] : [onTop]} shown={claims.length} active={onTop} broken={refusal} signal={`${onTop}:${replay}`} over /> : null}
+
+            <section className="table-answer" aria-labelledby="sample-question">
+              <motion.h1 key={`q${sampleId}${selected}`} id="sample-question" initial={reduced ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                className={cn("table-question", (example?.question.length ?? 0) > 70 && "table-question-long")}>
+                {example?.question}
+              </motion.h1>
+              <div className="table-lines" onMouseLeave={() => setActive(null)}>
+                {claims.map((claim, index) => claim.quote ? (
+                  <button key={claim.text} type="button"
+                    className={cn("claim", index < lines && "claim-on", active === index && "claim-lit", active !== null && active !== index && "claim-rest")}
+                    onMouseEnter={() => setActive(index)} onFocus={() => setActive(index)} onBlur={() => setActive(null)}
+                    onClick={() => { if (wide) readClaim(index); else setActive(index); }}
+                    aria-label={`${claim.text} Supported by ${claim.file}, page ${claim.page}.`}>
+                    <span>{claim.text}</span>
+                    <i data-claim-end={index} aria-hidden="true" />
+                  </button>
+                ) : <p key={claim.text} className={cn("claim claim-plain", index < lines && "claim-on", active !== null && "claim-rest", refusal && index === 0 && "claim-refusal")}>{claim.text}</p>)}
+              </div>
+              <div className="table-note">
+                <button type="button" className="table-tool -ml-2.5" onClick={() => setReplay((value) => value + 1)}><RotateCcw className="h-4 w-4" aria-hidden="true" /> Replay</button>
+                <span>{refusal ? "A saved refusal" : "A saved answer, written by an editor"}. No AI runs here.</span>
+              </div>
+            </section>
+
+            <section className="table-pages" aria-label="Course pages">
+              <div className="pile">
+                {(course.documents).map((doc) => (
+                  <div key={doc.filename} className="pile-doc">
+                    <p className="pile-name">{doc.filename}</p>
+                    <div className="pile-row">
+                      {pages.map((page, index) => page.file !== doc.filename ? null : (
+                        <button key={page.page} type="button" className="pile-slot" onClick={() => setReading(index)} aria-label={`Read ${page.file}, page ${page.page}: ${page.title}`}>
+                          {citedKeys.has(pageKey(page.file, page.page)) ? null : (
+                            <motion.span layoutId={reduced || !wide ? undefined : pageKey(page.file, page.page)} transition={FLY} className="block h-full"><Sheet page={page} mini /></motion.span>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className={cn("spread", `spread-${cited.length}`)}>
+                {cited.map((page, index) => {
+                  const key = pageKey(page.file, page.page);
+                  const front = activeKey === key;
+                  return (
+                    <motion.button key={key} data-sheet={key} type="button" layoutId={reduced || !wide ? undefined : key}
+                      onClick={() => setReading(pages.indexOf(page))}
+                      animate={{ rotate: front ? 0 : TILT[index % TILT.length], scale: front ? 1.035 : 1, opacity: activeKey && !front ? 0.8 : 1 }}
+                      transition={{ ...FLY, delay: replay || reduced ? 0 : 0.35 + index * 0.08, rotate: FLY, scale: FLY, opacity: { duration: 0.2 } }}
+                      style={{ zIndex: front ? 3 : 1 }} className="spread-sheet" aria-label={`Read ${page.file}, page ${page.page}: ${page.title}`}>
+                      <Sheet page={page} marks={marksFor(page)} />
+                    </motion.button>
+                  );
+                })}
+                {refusal ? <motion.p key={`stamp${replay}`} aria-hidden="true" className="stamp" initial={reduced ? false : { opacity: 0, scale: 1.7, rotate: -18 }} animate={lines >= claims.length ? { opacity: 1, scale: 1, rotate: -9 } : undefined} transition={{ type: "spring", stiffness: 420, damping: 24 }}>Not stated</motion.p> : null}
+              </div>
+              <ConceptRail nodes={graph.nodes} edges={graph.edges} litKeys={new Set(activeKey ? [activeKey] : [])} onOpen={() => setMapOpen(true)} />
+            </section>
           </div>
-          <div className="sticky top-14 z-20 border-b border-line bg-canvas/95 px-3 pt-1.5 backdrop-blur">
-            <Tabs
-              label="Sample view"
-              idPrefix="sample"
-              value={mobileTab}
-              onChange={setMobileTab}
-              items={[{ value: "answer", label: "Answer", icon: MessageSquareText, count: sources.length }, { value: "map", label: "Concept map", icon: Network }]}
-              className="pb-1.5"
-            />
-          </div>
-          <div id={`sample-panel-${mobileTab}`} role="tabpanel" aria-labelledby={`sample-tab-${mobileTab}`} className="flex-1">
-            {mobileTab === "answer" ? answerPane : <div className="h-[min(78dvh,640px)] p-3"><div className="h-full overflow-hidden rounded-lg border border-line">{mapPane}</div></div>}
-          </div>
-          <div className="border-t border-line px-3 py-5">
-            {documents}
-            <button type="button" onClick={() => setShowLive(true)} className="btn-ghost btn-sm mt-3"><Radio className="h-4 w-4" aria-hidden="true" /> Live uploaded course</button>
-          </div>
-        </div>
+
+          <nav aria-label="Saved questions" className="chapters">
+            {course.saved_examples.map((item, index) => (
+              <button key={item.question} type="button" aria-current={index === selected ? "true" : undefined} onClick={() => choose(index)} className="chapter">
+                <span className="chapter-bar" aria-hidden="true">{index === selected ? <i key={replay} style={{ animationDuration: `${FIRST_LINE_MS + claims.length * NEXT_LINE_MS}ms` }} /> : null}</span>
+                <span className="chapter-text">{item.question}</span>
+                {item.should_refuse ? <span className="chapter-tag">Refused, and why</span> : null}
+              </button>
+            ))}
+          </nav>
+        </LayoutGroup>
       )}
 
-      {showLive ? (
-        <Suspense fallback={null}>
-          <LiveSampleCourse open={showLive} onClose={() => setShowLive(false)} />
-        </Suspense>
+      {reading !== null && pages[reading] ? (
+        <PageReader pages={pages} at={reading} marks={marksFor(pages[reading]).map((mark) => ({ ...mark, on: true, lit: false }))} onTurn={setReading} onClose={() => setReading(null)} onOpenPdf={openPdf} />
       ) : null}
+      <PdfPreviewModal isOpen={preview !== null} onClose={() => setPreview(null)} previewUrl={preview?.url ?? ""} title={preview?.title ?? "Source PDF"} excerpt={preview?.excerpt} />
+      <Dialog open={mapOpen && preview === null} onClose={() => setMapOpen(false)} size="xl" icon={Network} title="Concept map" description="Drawn by an editor for this question, in the direction the course states.">
+        <div className="h-[62dvh] min-h-[360px]">
+          <Suspense fallback={<div className="grid h-full place-items-center"><Spinner label="Loading concept map…" /></div>}>
+            <ConceptGraphCanvas layoutMode="breadthfirst" nodes={graph.nodes} edges={graph.edges} caption="prepared illustration"
+              onOpenSource={(node) => { const page = pages.find((item) => item.file === node.documentName && item.page === node.pageNumber); if (page) openPdf(page); }} />
+          </Suspense>
+        </div>
+      </Dialog>
+      {showLive ? <Suspense fallback={null}><LiveSampleCourse open={showLive} onClose={() => setShowLive(false)} /></Suspense> : null}
     </main>
   );
 }

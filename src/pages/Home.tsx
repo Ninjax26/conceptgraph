@@ -4,6 +4,7 @@ import { ArrowRight, ArrowUpRight, BookOpen, Wrench } from "lucide-react";
 import { LogoMark } from "@/components/Brand";
 import { HeroGraph } from "@/components/landing/HeroGraph";
 import { MacbookReveal } from "@/components/landing/MacbookReveal";
+import { Numbers } from "@/components/landing/Numbers";
 import { MaskLine, Reveal, ease, rise, stagger } from "@/components/landing/Motion";
 import { SAMPLES, useSampleCourse } from "@/lib/sample";
 
@@ -11,7 +12,7 @@ const DEMO = {
   webm: "/workspace-demo.webm",
   mp4: "/workspace-demo.mp4",
   poster: "/workspace-preview-16x9.webp",
-  label: "Screen recording of the prepared sample explorer: a saved question, its cited evidence and the concept map as TLS and then HTTP are selected.",
+  label: "Screen recording of the prepared sample: course pages lift off a table and threads tie each line of a saved answer to the highlighted sentence behind it.",
 };
 const GITHUB = "https://github.com/Ninjax26/conceptgraph";
 const REPO = `${GITHUB}/blob/main`;
@@ -23,7 +24,7 @@ export default function Home(): JSX.Element {
       <Hero />
       <WorkspaceBand />
       <Collections />
-      <EvaluationSummary />
+      <Numbers repo={REPO} />
       <footer className="border-t border-line">
         <div className="mx-auto flex w-[min(100%-2.5rem,1200px)] flex-wrap items-center justify-between gap-3 py-6 text-meta text-ink-muted">
           <span className="inline-flex items-center gap-2"><LogoMark className="h-5 w-5" /> ConceptGraph · a source-grounded GraphRAG portfolio project</span>
@@ -110,8 +111,8 @@ function WorkspaceBand(): JSX.Element {
       </section>
       <MacbookReveal media={DEMO}>
         <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#A3B3FF]">The workspace</p>
-        <h2 className="mt-3 font-serif text-[30px] font-medium leading-[1.12] tracking-[-0.02em] sm:text-[40px]">Question, evidence and graph, side by side.</h2>
-        <p className="mx-auto mt-3 max-w-md text-[13px] leading-5 text-white/70">The recording shows the prepared sample, from a saved answer to the TLS prerequisite chain.</p>
+        <h2 className="mt-3 font-serif text-[30px] font-medium leading-[1.12] tracking-[-0.02em] sm:text-[40px]">Every line of the answer, tied to its page.</h2>
+        <p className="mx-auto mt-3 max-w-md text-[13px] leading-5 text-white/70">A recording of the prepared sample. Open it and pull the threads yourself.</p>
       </MacbookReveal>
     </div>
   );
@@ -151,74 +152,5 @@ function Collections(): JSX.Element {
         </Reveal>
       </div>
     </section>
-  );
-}
-
-const RESULTS = [
-  {
-    value: "6 → 18",
-    unit: "of 18",
-    label: "Graph-dependent prerequisite questions with every required page cited, vector only → two hops.",
-    meta: "Authored 22-question fixture · Nov 2026 · retrieval only, reference graph",
-    href: `${REPO}/evaluation/graph-context-2026-11-27/README.md`,
-  },
-  {
-    value: "17 / 17",
-    unit: "",
-    label: "Original benchmark required-source sets, with 5 of 5 unsupported questions refused, in every mode.",
-    meta: "Authored computing fixture · Nov 2026 · retrieval only",
-    href: `${REPO}/evaluation/ablation-reference-graph-evidence.md`,
-  },
-  {
-    value: "9 → 1",
-    unit: "",
-    label: "Questions asking for a figure the PDFs never state that still passed the evidence gate, before → after the quantity check.",
-    meta: "Frozen + held-out sets, 39 questions · Nov 2026 · rules tuned with held-out visible",
-    href: `${REPO}/evaluation/missing-value-2026-11-27/README.md`,
-  },
-];
-
-function EvaluationSummary(): JSX.Element {
-  return (
-    <section aria-labelledby="evaluation-heading">
-      <div className="mx-auto grid w-[min(100%-2.5rem,1200px)] gap-10 py-16 sm:py-20 lg:grid-cols-[minmax(0,0.7fr)_minmax(0,1.3fr)]">
-        <Reveal>
-          <motion.p variants={rise} className="eyebrow">Evaluation</motion.p>
-          <motion.h2 variants={rise} id="evaluation-heading" className="mt-3 font-serif text-[32px] font-medium leading-[1.12] tracking-[-0.02em] sm:text-[40px]">Small, honest numbers.</motion.h2>
-          <motion.p variants={rise} className="mt-3 max-w-sm text-sm leading-6 text-ink-secondary">Offline checks on authored fixtures. Each links to its method, dataset and known misses. Answer accuracy against human review isn't measured yet.</motion.p>
-        </Reveal>
-        <Reveal as="ul" gap={0.12} className="grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-3">
-          {RESULTS.map(({ value, unit, label, meta, href }) => (
-            <motion.li key={label} variants={rise} className="bg-surface">
-              <a href={href} target="_blank" rel="noreferrer" className="group flex h-full flex-col p-5 transition-colors duration-200 hover:bg-canvas/60">
-                <Figure value={value} unit={unit} />
-                <span className="mt-3 flex-1 text-sm leading-6 text-ink-secondary">{label}</span>
-                <span className="mt-4 flex items-center gap-1 text-[11.5px] text-ink-muted group-hover:text-accent">{meta} <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden="true" /></span>
-              </a>
-            </motion.li>
-          ))}
-        </Reveal>
-      </div>
-    </section>
-  );
-}
-
-/** "before → after" figures reveal the before value, draw the arrow, then land the after value. */
-function Figure({ value, unit }: { value: string; unit: string }): JSX.Element {
-  const [before, after] = value.split(" → ");
-  const piece = (delay: number) => ({ hidden: { opacity: 0, y: 10 }, shown: { opacity: 1, y: 0, transition: { duration: 0.5, ease, delay } } });
-  return (
-    <span className="font-serif text-[34px] font-medium leading-none tracking-[-0.02em] text-ink tabular" aria-label={`${value}${unit ? ` ${unit}` : ""}`}>
-      <span aria-hidden="true" className="inline-flex items-baseline">
-        {after === undefined ? <motion.span variants={piece(0.1)}>{value}</motion.span> : (
-          <>
-            <motion.span variants={piece(0.1)} className="text-ink-muted">{before}</motion.span>
-            <motion.span variants={{ hidden: { opacity: 0, x: -6 }, shown: { opacity: 1, x: 0, transition: { duration: 0.4, ease, delay: 0.35 } } }} className="mx-2 text-[24px] text-accent">→</motion.span>
-            <motion.span variants={piece(0.55)}>{after}</motion.span>
-          </>
-        )}
-        {unit ? <motion.span variants={piece(0.7)} className="ml-1.5 font-sans text-[13px] font-normal text-ink-muted">{unit}</motion.span> : null}
-      </span>
-    </span>
   );
 }

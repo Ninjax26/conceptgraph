@@ -6,7 +6,7 @@
 
 [![Play the ConceptGraph demo](public/dashboard-preview.webp)](https://conceptgraph-frontend.onrender.com/workspace-demo.mp4)
 
-[Watch the 23-second demo](https://conceptgraph-frontend.onrender.com/workspace-demo.mp4)
+[Watch the 20-second demo](https://conceptgraph-frontend.onrender.com/workspace-demo.mp4)
 
 > The [public sample](https://conceptgraph-frontend.onrender.com/sample) works without login or AI quota. [Configure Google sign-in](docs/WORKSPACES.md) to give each account a private library and individual usage limits. The free-tier API can take about 30 seconds to wake.
 

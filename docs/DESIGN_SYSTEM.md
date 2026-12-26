@@ -38,7 +38,7 @@ The previous evergreen/teal theme is gone. Green appears only as the semantic su
 | `--warning` | `#875400` | `#E7B75A` | Partial / attention |
 | `--danger` | `#B42318` | `#FF8A80` | Errors, destructive actions |
 | `--info` | `#365F7D` | `#8DB8D8` | In-progress, informational |
-| `--highlight` | `#F6E3A1` | `#4D3F14` | **Evidence only**: active cited passage, search matches, landing headline mark |
+| `--highlight` | `#F6E3A1` | `#4D3F14` | **Evidence only**: active cited passage, search matches, landing headline mark, and test-question marks |
 | `--graph-edge` | `#8F887B` | `#6E6B64` | Default relationships (3:1 on surface) |
 
 Each semantic color has a `-soft` tint for badge and banner backgrounds. All text and state pairs were checked for WCAG 2.2 AA in both themes (body text 15.6:1; accent 8.4:1 light, 9.3:1 dark). A rendered-page audit during development found no contrast, naming, labelling or duplicate-ID failures across 18 page and theme states.
@@ -72,6 +72,19 @@ No external font requests. Eyebrows are 11px monospace uppercase with tracking; 
 - `EmptyState`, `Spinner`, `IndeterminateBar` (used when no percentage is available; never fake progress).
 - `.citation` markers and the `CitationMarker` preview (fixed-positioned, flips near edges), `SourceCard`, `AnswerBody` (safe Markdown; `[Source N]` labels become citations only when N matches a returned source).
 
+## Paper and threads (`src/table.css`, `src/components/table/`)
+
+One idea runs through the sample and the live workspace: an answer is only as good as the page behind it, so the page is shown as paper and the link is drawn as a thread.
+
+- **Evidence table** (`SampleExplorer`): the course's real pages sit in a pile on lapis. Cited pages lift off, their sentences get a highlighter stroke, and a thread ties each answer line to its words. The lines and quotes live in `src/lib/sampleClaims.ts`; a test checks that they rejoin into the published answer and that every quote is literal page text.
+- **Threads** rest behind the paper so they never cover text. Only the line being pointed at or focused draws its thread on top.
+- **`CitationThread`**: the same thread in the live workspace, from a hovered or focused citation to its passage in Sources.
+- **`Stack`**: one sheet per PDF, up to five. Decorative; the count is always written out too.
+- **`Numbers`**: every mark is one test question. Never draw a mark that does not stand for one, and keep the denominators equal to the published runs.
+- **`.lapis-side`** redefines the color tokens for the sidebar, so components inside it need no special styles.
+- **System line**: the path a question takes. A stopped part changes shape and wording as well as color.
+- Paper stays light in dark mode on the evidence table. Passages in the live Sources pane follow the theme.
+
 ## Accounts
 
 - **Sign-in** (`src/components/account/SignInScreen.tsx`): a lapis panel beside the form on wide screens, form only below 1024px. States: checking, signed out, opening Google, cancelled, failed, session ended, and signed in with the server unreachable.
@@ -93,7 +106,7 @@ Cytoscape, initialised once per view and restyled from tokens on theme change, p
 
 ## Motion
 
-Hover and focus 100–140ms; state changes 150–180ms; dialogs and drawers about 200ms; graph camera about 260ms, and only on request. Ease-out entering. One-time highlighter stroke on the landing headline. Under `prefers-reduced-motion: reduce`, transitions and animations are effectively removed and graph camera moves are instant.
+Hover and focus 100–140ms; state changes 150–180ms; dialogs and drawers about 200ms; graph camera about 260ms, and only on request. Ease-out entering. One-time highlighter stroke on the landing headline. On the sample, answer lines arrive one at a time with their threads, and Replay runs it again; with reduced motion everything is shown at once. Under `prefers-reduced-motion: reduce`, transitions and animations are effectively removed and graph camera moves are instant.
 
 ## Responsive
 
