@@ -21,6 +21,7 @@ from app.core.database import neo4j_driver, qdrant_client
 from app.core.probe_cache import SingleFlightCache
 from app.services.query_profile import measure, record
 from app.services.concept_matching import select_anchors
+from app.services.course_overview import MAX_TOPICS, Intent, Topic, compose_overview, rank_topics
 from app.services.starter_questions import StarterConcept, starter_questions
 from app.services.graph_evidence import prerequisite_sources, wants_prerequisites
 from app.services.course_service import ReadyCourseContext
@@ -429,6 +430,50 @@ class RetrievalService:
                                    int(record["links"]), tuple(str(name) for name in record["prerequisites"] if name))
                     async for record in result])
         return await self._cached_graph_read("starters", version, fetch)
+
+    async def course_overview(self, context: ReadyCourseContext, intent: Intent) -> tuple[str, list[dict[str, Any]]] | None:
+        """A cited overview quoted from the PDFs, or None. Calls no AI provider."""
+        version = self._graph_version(context.graph_course_ids, context.document_ids,
+                                      getattr(context, "documents", ()))
+        document_ids = list(context.document_ids)
+
+        async def fetch():
+            async with self.graph_driver.session() as session:
+                result = await session.run(
+                    """
+                    MATCH (course:Course)-[:CONTAINS]->(concept:Concept)
+                    WHERE course.id IN $course_ids AND concept.upload_id IN $document_ids
+                    WITH course, concept ORDER BY concept.name, concept.id LIMIT 500
+                    RETURN concept, COUNT { (concept)--(:Concept) } AS links,
+                           COLLECT {
+                             MATCH (before:Concept)-[:PREREQUISITE_OF]->(concept)
+                             WHERE (course)-[:CONTAINS]->(before) AND before.upload_id IN $document_ids
+                             RETURN before.id ORDER BY before.name LIMIT 10
+                           } AS prerequisites
+                    """,
+                    course_ids=context.graph_course_ids, document_ids=document_ids,
+                )
+                topics = []
+                async for record in result:
+                    node = self._node_to_dict(record["concept"])
+                    chunk_ids = [str(value) for value in (node.get("source_chunk_id"), *(node.get("source_chunk_ids") or ())) if value]
+                    topics.append(Topic(
+                        id=str(node.get("id")), name=str(node.get("name") or "").strip(), upload_id=str(node.get("upload_id")),
+                        page=node["page_number"] if isinstance(node.get("page_number"), int) else 0,
+                        heading=str(node.get("section_heading") or "").strip(), links=int(record["links"]),
+                        prerequisites=tuple(str(key) for key in record["prerequisites"]),
+                        chunk_ids=tuple(dict.fromkeys(chunk_ids))[:5]))
+            # Spare topics, because some will have no quotable sentence.
+            ranked = rank_topics(topics, document_ids, MAX_TOPICS * 3)
+            wanted = [{"name": topic.name, "hop": 0, "chunk_ids": topic.chunk_ids} for topic in ranked]
+            tasks = ({document.upload_id: document.task_id for document in context.documents}
+                     if settings.graph_projection_fencing_enabled else None)
+            chunks = await run_blocking_safely(self.fetch_prerequisite_chunks, wanted, document_ids, tasks) if wanted else []
+            return ranked, chunks, len({topic.name.casefold() for topic in topics})
+
+        ranked, chunks, concept_count = await self._cached_graph_read("overview", version, fetch)
+        return compose_overview(intent, ranked, chunks, document_ids,
+                                document_count=len(document_ids), concept_count=concept_count)
 
     async def fetch_course_graph(
         self,

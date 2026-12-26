@@ -3,6 +3,7 @@ import type { GraphStatus, QueryResponse } from "../services/api";
 type GraphMetadata = QueryResponse["graph_metadata"];
 
 export function retrievalSummary(metadata: GraphMetadata): string {
+  if (metadata.filter_reason === "course_overview") return "Topics and their order came from the concept map; each sentence is quoted from the cited page.";
   if (metadata.fallback_reason === "graph_timeout") return "Graph lookup exceeded its time budget; evidence was retrieved with vector search.";
   if (metadata.fallback_reason) return "Graph lookup was unavailable; evidence was retrieved with vector search.";
   if (metadata.projection_missing) return "The selected database has no matching stored graph; evidence was retrieved from PDF passages.";

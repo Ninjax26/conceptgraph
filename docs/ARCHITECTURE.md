@@ -73,3 +73,7 @@ Retrieval keeps a configurable, bounded shortlist (10 by default). Questions con
 | [Retrieval](../app/services/rag_service.py) and [synthesis](../app/services/synthesis_service.py) | Vector/graph search, evidence gating, and answers |
 | [Evaluation](../evaluation/) and [scripts](../scripts/) | Labelled datasets, ablation, production smoke, and repeatable checks |
 | [Engineering handbook](../ENGINEERING_HANDBOOK.md) | Deeper design decisions, operational invariants, and safe changes |
+
+## Whole-course questions
+
+"Summarize this course" and "What should I learn first?" have no single answering passage, so the evidence check refuses them. `course_overview.py` recognises such questions only when the whole question matches, then lists up to eight concepts in prerequisite order. Each comes with one literal sentence from its cited page. A concept with no sentence that has it as subject, or that opens its own section, is left out. No embedding, ranking or answer provider is called, so a personal question is not spent. With fewer than two quotable topics, or no graph, the question takes the normal path. The order comes from model-extracted relationships and can be wrong; the interface says so.

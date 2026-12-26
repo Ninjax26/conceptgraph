@@ -588,7 +588,7 @@ export default function Dashboard(): JSX.Element {
         preparing={queueMetrics.active > 0}
         onStarter={(text) => { setQuestion(text); window.requestAnimationFrame(() => document.getElementById("question")?.focus()); }}
       />
-      {response && answeredQuestion ? (
+      {response && answeredQuestion && response.generation_metadata.provider_used !== "course_overview" ? (
         <div className="mx-auto -mt-6 w-full max-w-[46rem] px-5 pb-10 sm:px-8">
           <CompareModes question={answeredQuestion} courseId={courseId} existing={{ mode: answeredMode, result: response }} />
         </div>

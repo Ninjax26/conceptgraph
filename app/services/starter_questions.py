@@ -24,7 +24,7 @@ class StarterConcept:
     prerequisites: tuple[str, ...] = field(default=())
 
 
-def _usable(name: str) -> bool:
+def usable_name(name: str) -> bool:
     return (2 <= len(name) <= 60 and len(name.split()) <= 6 and re.search(r"[A-Za-z]", name) is not None
             and not re.search(r"[?\n\r]", name) and not is_generic_name(name))
 
@@ -41,7 +41,7 @@ def starter_questions(concepts: Iterable[StarterConcept], limit: int = LIMIT) ->
     for concept in concepts:
         key = concept.name.casefold()
         # The same name can occur in several documents; keep the best connected.
-        if _usable(concept.name) and (key not in known or concept.links > known[key].links):
+        if usable_name(concept.name) and (key not in known or concept.links > known[key].links):
             known[key] = concept
 
     # A concept that titles a section is one the document sets out to explain.

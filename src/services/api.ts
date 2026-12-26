@@ -76,7 +76,7 @@ export interface QueryResponse {
     fallback_reason?: string;
     projection_missing?: boolean;
     /** Personal accounts: whether a refused question was given back. */
-    question_returned?: boolean;
+    question_returned?: boolean | null;
     candidates?: {
       candidate_limit: number;
       embedding_execution?: "local" | "hosted_in_dense_search";
@@ -103,7 +103,7 @@ export interface QueryResponse {
     reason: string;
   };
   generation_metadata: {
-    provider_used: "groq" | "gemini" | "cerebras" | "evidence_fallback" | "not_attempted";
+    provider_used: "groq" | "gemini" | "cerebras" | "evidence_fallback" | "course_overview" | "not_attempted";
     failover_used: boolean;
     failover_reason?: string | null;
   };

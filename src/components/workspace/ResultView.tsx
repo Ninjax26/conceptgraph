@@ -54,6 +54,7 @@ export function ResultView({
   const actualMode = meta.retrieval_mode ?? meta.requested_mode;
   const fellBack = Boolean(meta.fallback_reason);
   const evidence = EVIDENCE_LABEL[response.confidence.level];
+  const overview = response.generation_metadata.provider_used === "course_overview";
   const fallbackAnswer = response.generation_metadata.provider_used === "evidence_fallback";
 
   return (
@@ -66,11 +67,11 @@ export function ResultView({
     >
       <h2 id="answer-question" className="text-[22px] font-semibold leading-snug tracking-[-0.015em] sm:text-[24px]">{question}</h2>
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
-        <StatusBadge tone="neutral" icon={GitBranch} title="Retrieval mode actually used">
+        {overview ? <StatusBadge tone="accent" icon={FileSearch} title="No AI wrote this answer">Quoted from your PDFs</StatusBadge> : <StatusBadge tone="neutral" icon={GitBranch} title="Retrieval mode actually used">
           {MODE_LABEL[actualMode ?? ""] ?? "Retrieval"}{fellBack ? " (fallback)" : ""}
-        </StatusBadge>
+        </StatusBadge>}
         {fellBack ? <StatusBadge tone="warning" icon={AlertTriangle}>Graph unavailable, used vector search</StatusBadge> : null}
-        {!refused ? <StatusBadge tone={evidence.tone} icon={FileSearch}>{evidence.label}</StatusBadge> : null}
+        {!refused && !overview ? <StatusBadge tone={evidence.tone} icon={FileSearch}>{evidence.label}</StatusBadge> : null}
         {fallbackAnswer ? <StatusBadge tone="info" icon={Info}>Excerpts, not a generated answer</StatusBadge> : null}
       </div>
 
@@ -81,7 +82,7 @@ export function ResultView({
           <p className="flex items-center gap-2 text-[15px] font-semibold text-warning"><ShieldAlert className="h-4 w-4" aria-hidden="true" /> Not enough evidence</p>
           <p className="mt-1.5 text-[15px] leading-7">{response.confidence.reason || "No retrieved passage met the evidence threshold."}</p>
           <ul className="mt-2 list-disc space-y-0.5 pl-5 text-sm leading-6 text-ink-secondary">
-            <li>Ask about one topic, using words from the documents. A whole-course summary has no single passage to cite.</li>
+            <li>Ask about one topic, using words from the documents.</li>
             <li>Inspect any passages below to see what was checked.</li>
             <li>Upload a document that covers this topic.</li>
           </ul>
@@ -99,6 +100,12 @@ export function ResultView({
         </p>
       )}
 
+      {overview ? (
+        <p className="mt-5 text-[13px] leading-5 text-ink-muted">
+          Each sentence is quoted word for word. The order comes from the concept map, which AI extracted, so check it against your syllabus.
+          {meta.question_returned ? " This didn't use one of today's questions." : ""}
+        </p>
+      ) : null}
       {!refused && sources.length && !/\[Source\s+\d/i.test(response.answer) ? (
         <CitationRow sources={sources} activeIndex={activeCitation} onCitation={onCitation} label="Evidence used" />
       ) : null}
@@ -143,7 +150,9 @@ function Diagnostics({ response }: { response: QueryResponse }): JSX.Element {
   const rows: Array<[string, string]> = [
     ["Retrieval", retrievalSummary(meta)],
     ["Evidence", `${response.sources.length} passage${response.sources.length === 1 ? "" : "s"} passed the evidence check${response.confidence.score ? ` · score ${response.confidence.score.toFixed(2)}` : ""}`],
-    ["Answer provider", provider.provider_used === "not_attempted"
+    ["Answer provider", provider.provider_used === "course_overview"
+      ? "None: sentences are quoted from your PDFs"
+      : provider.provider_used === "not_attempted"
       ? "Not called: retrieval evidence was insufficient"
       : provider.provider_used === "evidence_fallback"
         ? "None: retrieved excerpts shown instead"
@@ -260,7 +269,7 @@ function WelcomeState({ course, starters, onStarter, onUpload, preparing }: { co
           </div>
           <p className="mt-3 text-meta text-ink-muted">Choosing one fills the question box. Nothing is sent until you ask.</p>
           </> : (
-            <p className="mt-8 max-w-lg text-sm leading-6 text-ink-secondary">Ask about one topic at a time, using words from your PDF. “What is photosynthesis?” finds a passage to cite; “summarize the course” doesn't.</p>
+            <p className="mt-8 max-w-lg text-sm leading-6 text-ink-secondary">Ask about one topic at a time, using words from your PDF. For example, “What is photosynthesis?”</p>
           )}
         </>
       ) : (

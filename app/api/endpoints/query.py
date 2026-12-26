@@ -21,8 +21,9 @@ from app.services.citation_service import prepare_evidence
 from app.services.graph_evidence import (
     prerequisite_clause_refusal, score_graph_prerequisites, verified_prerequisite_evidence,
 )
+from app.services.course_overview import STARTER, overview_intent
 from app.services.course_service import CourseNotFoundError, CourseNotReadyError, CourseService
-from app.services.workspaces import reserve, return_question
+from app.services.workspaces import owner, reserve, return_question
 from app.core.database import get_postgres_session
 
 
@@ -46,7 +47,7 @@ class AnswerConfidence(BaseModel):
 
 
 class GenerationMetadata(BaseModel):
-    provider_used: Literal["groq", "gemini", "cerebras", "evidence_fallback", "not_attempted"]
+    provider_used: Literal["groq", "gemini", "cerebras", "evidence_fallback", "course_overview", "not_attempted"]
     failover_used: bool = False
     failover_reason: str | None = None
 
@@ -105,7 +106,13 @@ async def course_starters(
         return {"questions": []}
     await db.commit()  # Release the connection while waiting; a rollback would expire the loaded records.
     try:
-        return {"questions": await asyncio.wait_for(retrieval_service.starter_questions(context), timeout=8)}
+        questions, overview = await asyncio.wait_for(asyncio.gather(
+            retrieval_service.starter_questions(context), retrieval_service.course_overview(context, "summary"),
+            return_exceptions=True), timeout=8)
+        if isinstance(questions, BaseException):
+            raise questions
+        # Offer the overview only where it can actually be built.
+        return {"questions": [STARTER, *questions] if overview and not isinstance(overview, BaseException) else questions}
     except Exception:
         # Suggestions are optional: an unavailable graph must not break the page.
         logger.warning("Starter questions are unavailable", exc_info=True)
@@ -234,6 +241,34 @@ async def query_conceptgraph(request, retrieval_service, db, progress=lambda sta
         return result
 
 
+async def _overview(intent, retrieval_service, course_context, db, progress, query_started):
+    """Quote the course's main topics. No provider is called, so no question is spent."""
+    await db.commit()  # Release the connection; a rollback would expire the loaded records.
+    progress("retrieving")
+    started = time.perf_counter()
+    try:
+        built, graph = await asyncio.wait_for(asyncio.gather(
+            retrieval_service.course_overview(course_context, intent),
+            retrieval_service.fetch_course_graph(course_context)), timeout=15)
+    except Exception:
+        logger.warning("The course overview is unavailable; answering normally", exc_info=True)
+        return None
+    if built is None:
+        return None
+    answer, sources = built
+    finished = time.perf_counter()
+    metadata = json.loads(json.dumps(graph.metadata))
+    metadata.update(filter_reason="course_overview", question_returned=True if owner(db) else None)
+    metadata["timings"] = {"graph_ms": round((finished - started) * 1000, 2), "generation_ms": 0.0,
+                           "query_processing_ms": round((finished - query_started) * 1000, 2)}
+    return QueryResponse(
+        answer=answer, sources=sources, graph_context=graph.concepts, graph_metadata=metadata,
+        confidence=AnswerConfidence(level="medium", score=0, evidence_count=len(sources),
+                                    reason="Each topic is quoted word for word from the page it cites."),
+        generation_metadata=GenerationMetadata(provider_used="course_overview"),
+    )
+
+
 async def _answer(request, retrieval_service, db, progress, profile):
     query_started = time.perf_counter()
     try:
@@ -242,6 +277,12 @@ async def _answer(request, retrieval_service, db, progress, profile):
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except CourseNotReadyError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    intent = overview_intent(request.question, getattr(getattr(course_context, "course", None), "display_name", ""))
+    if intent:
+        overview = await _overview(intent, retrieval_service, course_context, db, progress, query_started)
+        if overview is not None:
+            return overview
 
     charged_on = await reserve(db, "questions")
     course_ms = round((time.perf_counter() - query_started) * 1000, 2)

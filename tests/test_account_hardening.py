@@ -343,7 +343,9 @@ class IsolationMatrixTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_starters_survive_a_graph_outage(self):
         from app.api.endpoints.query import get_retrieval_service
-        service = SimpleNamespace(starter_questions=AsyncMock(side_effect=[["What is Sorting?"], ConnectionError("down")]))
+        service = SimpleNamespace(
+            starter_questions=AsyncMock(side_effect=[["What is Sorting?"], ["What is Sorting?"], ConnectionError("down")]),
+            course_overview=AsyncMock(side_effect=[None, ("text", []), ConnectionError("down")]))
         app.dependency_overrides[get_retrieval_service] = lambda: service
         self.addCleanup(app.dependency_overrides.clear)
         async with client() as http:
@@ -352,10 +354,48 @@ class IsolationMatrixTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((await http.get(path, headers=self.a)).json(), {"questions": []})  # Still processing.
             await self.ready()
             self.assertEqual((await http.get(path, headers=self.a)).json(), {"questions": ["What is Sorting?"]})
+            self.assertEqual((await http.get(path, headers=self.a)).json(),
+                             {"questions": ["What are the main topics in this course?", "What is Sorting?"]})
             self.assertEqual(service.starter_questions.await_args.args[0].documents[0].status, "ready")
             down = await http.get(path, headers=self.a)
             self.assertEqual((down.status_code, down.json()), (200, {"questions": []}))
             self.assertEqual((await http.get("auth/usage", headers=self.a)).json()["used"]["questions"], 0)
+
+    async def test_course_overview_is_free_and_falls_back(self):
+        from app.api.endpoints.query import get_retrieval_service
+        source = {"source_id": "source-1", "document_id": "d", "document_name": "one.pdf", "page_number": 1}
+        service = SimpleNamespace(
+            course_overview=AsyncMock(side_effect=[("1. **Sorting**: Sorting orders items. [Source 1, p. 1]", [source]), None, ConnectionError()]),
+            fetch_course_graph=AsyncMock(return_value=SimpleNamespace(concepts=[], metadata={"total_nodes": 1})))
+        app.dependency_overrides[get_retrieval_service] = lambda: service
+        self.addCleanup(app.dependency_overrides.clear)
+
+        async def refuse(*args):
+            return ({"graph_context": [], "graph_metadata": {"timings": {}}}, [],
+                    dict(level="insufficient", score=0, evidence_count=0, reason="offline"))
+        with patch.object(settings, "personal_free_refusals", 0), patch(
+                "app.api.endpoints.query._select_evidence", side_effect=refuse) as normal, patch(
+                "app.api.endpoints.query.get_synthesis_service") as synthesis:
+            async with client() as http:
+                await self.upload(http, self.a)
+                await self.ready()
+
+                async def ask(question):
+                    body = (await http.post("query", headers=self.a, json={"course_id": "Algorithms", "question": question})).json()
+                    used = (await http.get("auth/usage", headers=self.a)).json()["used"]["questions"]
+                    return body, used
+                body, used = await ask("Summarize this course.")
+                self.assertEqual((body["generation_metadata"]["provider_used"], used), ("course_overview", 0))
+                self.assertEqual((body["sources"], body["graph_metadata"]["filter_reason"]), ([source], "course_overview"))
+                self.assertEqual(service.course_overview.await_args.args[1], "summary")
+                normal.assert_not_called()
+                # Nothing quotable, then an unavailable graph: both take the normal, counted path.
+                self.assertEqual((await ask("What is Algorithms about?"))[1], 1)
+                self.assertEqual((await ask("What should I learn first, and why?"))[1], 2)
+                self.assertEqual(service.course_overview.await_args.args[1], "order")
+                await ask("What is sorting?")
+                self.assertEqual((service.course_overview.await_count, normal.await_count), (3, 3))
+                synthesis.assert_not_called()
 
     async def test_owner_can_correct_a_page(self):
         async with client() as http:
