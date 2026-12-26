@@ -297,3 +297,15 @@
   .hg-trace { stroke-dasharray: none; stroke-dashoffset: 0; animation: none; }
   .hg-fade { opacity: 1; animation: none; }
 }
+
+/* Google's sign-in button: fixed brand colors and typeface, not theme tokens. */
+.google-btn {
+  display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 48px; padding: 0 16px;
+  border: 1px solid #747775; border-radius: 8px; background: #FFFFFF; color: #1F1F1F;
+  font: 500 15px/20px Roboto, Arial, sans-serif; letter-spacing: 0.25px;
+  transition: background-color 100ms ease-out, box-shadow 100ms ease-out;
+}
+.google-btn:hover:not(:disabled) { background: #F8FAFF; box-shadow: 0 1px 3px rgb(0 0 0 / 0.18); }
+.google-btn:disabled { cursor: progress; }
+.dark .google-btn { border-color: #8E918F; background: #131314; color: #E3E3E3; }
+.dark .google-btn:hover:not(:disabled) { background: #1E1F20; }

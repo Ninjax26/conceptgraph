@@ -5,14 +5,16 @@ import {
 } from "lucide-react";
 
 import ExtractionReview from "@/components/ExtractionReview";
+import { useReviewerSession } from "@/components/SessionContext";
 import { EmptyState, IndeterminateBar, Segmented, StatusBadge } from "@/components/ui/primitives";
 import { graphDiagnosticMessages } from "@/lib/graphDiagnostics";
 import {
   chunkCoverageLabel, extractionWarningLabel, formatRelativeTime, friendlyUploadError, graphCoverageLabel, graphLimitLabel,
   graphStatusLabel, ocrSummaryLabel, retryAction, stageLabel,
 } from "@/lib/uploadLabels";
+import { left, megabytes, plural } from "@/lib/usage";
 import { cn } from "@/lib/utils";
-import type { UploadStatusResponse } from "@/services/api";
+import type { CourseSummary, UploadStatusResponse } from "@/services/api";
 
 export type UploadJob = UploadStatusResponse & { status_poll_error?: string | null };
 export type QueueFilter = "all" | "active" | "ready" | "failed";
@@ -31,6 +33,8 @@ interface LibraryViewProps {
   ingestionAvailable: boolean | null;
   graphAvailable: boolean | null;
   onUpload: () => void;
+  courses: CourseSummary[];
+  onAccount?: () => void;
   onPreview: (job: UploadJob) => void;
   onRetry: (job: UploadJob) => void;
   retryingUploadId: string | null;
@@ -56,7 +60,9 @@ export function graphBadge(job: UploadJob): JSX.Element {
 }
 
 export function LibraryView(props: LibraryViewProps): JSX.Element {
-  const { jobs, metrics, filter, onFilter, isRefreshing, onRefresh, page, hasNext, onPage, ingestionAvailable, graphAvailable, onUpload, totalOnPage } = props;
+  const { jobs, metrics, filter, onFilter, isRefreshing, onRefresh, page, hasNext, onPage, ingestionAvailable, graphAvailable, onUpload, totalOnPage, courses, onAccount, onAsk } = props;
+  const { usage } = useReviewerSession();
+  const empty = !isRefreshing && totalOnPage === 0 && page === 0 && courses.length === 0;
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState("");
   const shown = search.trim()
@@ -73,16 +79,16 @@ export function LibraryView(props: LibraryViewProps): JSX.Element {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[26px] font-semibold tracking-[-0.02em]">Library</h1>
-          <p className="mt-1 text-sm text-ink-secondary">Documents in this workspace. Search and graph readiness are tracked separately.</p>
+          <p className="mt-1 text-sm text-ink-secondary">{usage ? "Your courses and PDFs, private to this account." : "Documents in this shared workspace."}</p>
         </div>
-        <div className="flex items-center gap-2">
+        {empty ? null : <div className="flex items-center gap-2">
           <button type="button" className="icon-btn tooltip" data-tip="Refresh" aria-label="Refresh documents" onClick={onRefresh} disabled={isRefreshing}>
             <RefreshCw className={cn("h-4 w-4", isRefreshing && "animate-spin motion-reduce:animate-none")} aria-hidden="true" />
           </button>
           <button type="button" className="btn-primary" onClick={onUpload} disabled={graphAvailable === false} title={graphAvailable === false ? "Restore the graph database before uploading" : undefined}>
             <UploadCloud className="h-4 w-4" aria-hidden="true" /> Upload PDF
           </button>
-        </div>
+        </div>}
       </header>
 
       {ingestionAvailable === false ? (
@@ -92,7 +98,22 @@ export function LibraryView(props: LibraryViewProps): JSX.Element {
         </p>
       ) : null}
 
-      <div className="mt-6 flex flex-wrap items-center gap-3">
+      {empty ? <FirstUpload onUpload={onUpload} disabled={graphAvailable === false} /> : <>
+      {usage ? (
+        <p className="tabular mt-5 flex flex-wrap items-center gap-x-5 gap-y-1 border-y border-line py-2.5 text-[13px] text-ink-secondary">
+          <span><strong className="font-semibold text-ink">{usage.used.documents}</strong> of {usage.limits.documents} PDFs</span>
+          <span><strong className="font-semibold text-ink">{megabytes(usage.used.source_bytes)}</strong> of {megabytes(usage.limits.source_bytes)} MB</span>
+          <span><strong className={cn("font-semibold", left(usage, "uploads") ? "text-ink" : "text-warning")}>{left(usage, "uploads")}</strong> {left(usage, "uploads") === 1 ? "upload" : "uploads"} left today</span>
+          {onAccount ? <button type="button" className="ml-auto rounded text-accent underline-offset-2 hover:underline" onClick={onAccount}>All limits</button> : null}
+        </p>
+      ) : null}
+      {courses.length ? (
+        <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="Courses">
+          {courses.map((course) => <CourseCard key={course.course_id} course={course} onAsk={() => onAsk(course.course_id)} />)}
+        </ul>
+      ) : null}
+
+      <div className="mt-8 flex flex-wrap items-center gap-3">
         <Segmented
           label="Filter documents by status"
           value={filter}
@@ -143,7 +164,7 @@ export function LibraryView(props: LibraryViewProps): JSX.Element {
         )}
       </div>
 
-      <nav aria-label="Library pages" className="mt-4 flex items-center justify-between gap-2">
+      {page > 0 || hasNext ? <nav aria-label="Library pages" className="mt-4 flex items-center justify-between gap-2">
         <button type="button" className="btn-secondary btn-sm" disabled={isRefreshing || page === 0} onClick={() => onPage(-1)}>
           <ChevronLeft className="h-4 w-4" aria-hidden="true" /> Previous
         </button>
@@ -151,8 +172,54 @@ export function LibraryView(props: LibraryViewProps): JSX.Element {
         <button type="button" className="btn-secondary btn-sm" disabled={isRefreshing || !hasNext} onClick={() => onPage(1)}>
           Next <ChevronRight className="h-4 w-4" aria-hidden="true" />
         </button>
-      </nav>
+      </nav> : null}
+      </>}
     </div>
+  );
+}
+
+function CourseCard({ course, onAsk }: { course: CourseSummary; onAsk: () => void }): JSX.Element {
+  const ready = course.ready_documents > 0;
+  return (
+    <li className="panel flex flex-col p-4">
+      <h2 className="line-clamp-2 text-[16px] font-semibold leading-snug tracking-[-0.01em]">{course.course_name}</h2>
+      <p className="tabular mt-1 text-[13px] text-ink-secondary">
+        {plural(course.total_documents, "PDF")}{course.graph_node_count ? ` · ${plural(course.graph_node_count, "concept")}` : ""}
+      </p>
+      <div className="mt-auto flex items-center justify-between gap-2 pt-4">
+        {course.active_documents ? <StatusBadge tone="info" icon={Loader2}>{ready ? "Adding a PDF" : "Preparing"}</StatusBadge>
+          : ready ? <StatusBadge tone="success" icon={CheckCircle2}>Ready to ask</StatusBadge>
+            : <StatusBadge tone="danger" icon={XCircle}>Needs attention</StatusBadge>}
+        {ready ? <button type="button" className="btn-secondary btn-sm" onClick={onAsk} aria-label={`Ask about ${course.course_name}`}><MessageSquareText className="h-3.5 w-3.5" aria-hidden="true" /> Ask</button> : null}
+      </div>
+    </li>
+  );
+}
+
+function FirstUpload({ onUpload, disabled }: { onUpload: () => void; disabled: boolean }): JSX.Element {
+  return (
+    <section className="mt-6 grid overflow-hidden rounded-xl border border-line bg-surface md:grid-cols-[1.1fr_1fr]" aria-labelledby="first-upload">
+      <div className="p-6 sm:p-9">
+        <h2 id="first-upload" className="font-serif text-[30px] font-medium leading-[1.15] tracking-[-0.015em]">Add your first PDF</h2>
+        <p className="mt-3 max-w-md text-[15px] leading-7 text-ink-secondary">Lecture notes, a textbook chapter or a syllabus all work. Scanned pages are read too.</p>
+        <div className="mt-7 flex flex-wrap gap-2">
+          <button type="button" className="btn-primary btn-lg" onClick={onUpload} disabled={disabled}><UploadCloud className="h-4 w-4" aria-hidden="true" /> Upload a PDF</button>
+          <a href="/sample" data-route className="btn-ghost btn-lg">Look at the sample</a>
+        </div>
+      </div>
+      <ol className="space-y-5 border-t border-line bg-surface-muted/60 p-6 sm:p-9 md:border-l md:border-t-0">
+        {[
+          ["Upload", "Give the course a name and choose a PDF up to 10 MB."],
+          ["Wait for indexing", "The text becomes searchable first. The concept map follows."],
+          ["Ask", "Answers link to the exact page they came from."],
+        ].map(([title, detail], index) => (
+          <li key={title} className="flex gap-3.5">
+            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent text-[13px] font-semibold text-accent-foreground" aria-hidden="true">{index + 1}</span>
+            <div><p className="text-sm font-semibold leading-7">{title}</p><p className="text-[13px] leading-5 text-ink-secondary">{detail}</p></div>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 

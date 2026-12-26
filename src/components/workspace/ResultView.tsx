@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import {
-  AlertTriangle, Check, ChevronDown, Copy, FileSearch, GitBranch, Info, RotateCw, ShieldAlert, Sparkles, Timer,
+  AlertTriangle, Check, ChevronDown, Copy, FileSearch, GitBranch, Info, RotateCw, ShieldAlert, Sparkles, Timer, UploadCloud,
 } from "lucide-react";
 
 import { AnswerBody, CitationRow, SourceList, type EvidenceSource } from "@/components/evidence";
@@ -26,7 +26,7 @@ const EVIDENCE_LABEL: Record<QueryResponse["confidence"]["level"], { label: stri
 };
 
 export function ResultView({
-  response, question, isLoading, loadingMode, queryStage, error, onRetry, sources, activeCitation, onCitation, course, starters, onStarter,
+  response, question, isLoading, loadingMode, queryStage, error, onRetry, sources, activeCitation, onCitation, course, starters, onStarter, onUpload, preparing,
 }: {
   response: QueryResponse | null;
   question: string;
@@ -41,10 +41,13 @@ export function ResultView({
   course: CourseSummary | undefined;
   starters: string[];
   onStarter: (text: string) => void;
+  onUpload: () => void;
+  /** A PDF is being processed and nothing is searchable yet. */
+  preparing: boolean;
 }): JSX.Element {
   if (isLoading && !response) return <LoadingState stage={queryStage} question={question} mode={loadingMode} />;
   if (error && !response) return <ErrorState error={error} onRetry={onRetry} />;
-  if (!response) return <WelcomeState course={course} starters={starters} onStarter={onStarter} />;
+  if (!response) return <WelcomeState course={course} starters={starters} onStarter={onStarter} onUpload={onUpload} preparing={preparing} />;
 
   const refused = isRefusal(response.answer, response.sources.length) || response.confidence.level === "insufficient" && response.sources.length === 0;
   const meta = response.graph_metadata;
@@ -209,17 +212,18 @@ function ErrorState({ error, onRetry }: { error: string; onRetry: () => void }):
   );
 }
 
-function WelcomeState({ course, starters, onStarter }: { course: CourseSummary | undefined; starters: string[]; onStarter: (text: string) => void }): JSX.Element {
+function WelcomeState({ course, starters, onStarter, onUpload, preparing }: { course: CourseSummary | undefined; starters: string[]; onStarter: (text: string) => void; onUpload: () => void; preparing: boolean }): JSX.Element {
   return (
     <div className="mx-auto flex w-full max-w-[46rem] flex-col px-5 pt-10 sm:px-8 sm:pt-14">
-      <p className="eyebrow">{course ? "Ready to ask" : "No searchable course yet"}</p>
-      <h2 className="mt-3 font-serif text-[30px] font-medium leading-[1.15] tracking-[-0.015em]">
-        {course ? <>Ask about <span className="text-accent">{course.course_name}</span></> : "Upload a PDF to begin"}
+      <h2 className="font-serif text-[30px] font-medium leading-[1.15] tracking-[-0.015em]">
+        {course ? <>Ask about <span className="text-accent">{course.course_name}</span></> : preparing ? "Your PDF is being prepared" : "Start with a course PDF"}
       </h2>
       <p className="mt-2 max-w-lg text-[15px] leading-7 text-ink-secondary">
         {course
           ? "Answers cite the passages they use. Select a citation to inspect the source, or open the concept map to follow how ideas connect."
-          : "Once a document finishes text indexing, its course becomes searchable here. Graph extraction can finish later."}
+          : preparing
+            ? "You can ask questions as soon as its text is indexed. The concept map can take a little longer."
+            : "Upload lecture notes, a textbook chapter or a syllabus. You'll be able to ask about it once its text is indexed."}
       </p>
       {course ? (
         <>
@@ -231,7 +235,7 @@ function WelcomeState({ course, starters, onStarter }: { course: CourseSummary |
               </div>
             ))}
           </dl>
-          <p className="eyebrow mt-8">Try a starting question</p>
+          <p className="mt-8 text-[13px] font-semibold">Try a starting question</p>
           <div className="mt-3 grid gap-2">
             {starters.map((starter) => (
               <button key={starter} type="button" onClick={() => onStarter(starter)}
@@ -243,7 +247,14 @@ function WelcomeState({ course, starters, onStarter }: { course: CourseSummary |
           </div>
           <p className="mt-3 text-meta text-ink-muted">Selecting a starter fills the question box; nothing is sent until you ask.</p>
         </>
-      ) : null}
+      ) : (
+        <div className="mt-6 flex flex-wrap items-center gap-2">
+          {preparing
+            ? <IndeterminateBar className="w-full max-w-sm" label="Preparing your PDF" />
+            : <button type="button" className="btn-primary btn-lg" onClick={onUpload}><UploadCloud className="h-4 w-4" aria-hidden="true" /> Upload a PDF</button>}
+          <a href="/sample" data-route className="btn-ghost btn-lg">Look at the sample</a>
+        </div>
+      )}
     </div>
   );
 }

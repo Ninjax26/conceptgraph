@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Check, ChevronDown, Columns3, Loader2 } from "lucide-react";
 
+import { useReviewerSession } from "@/components/SessionContext";
 import { MODE_LABEL } from "@/components/workspace/ResultView";
 import { cleanError } from "@/lib/uploadLabels";
+import { left, plural } from "@/lib/usage";
 import { cn } from "@/lib/utils";
 import { sendQuery, type QueryResponse, type RetrievalMode } from "@/services/api";
 
@@ -23,6 +25,7 @@ export function CompareModes({ question, courseId, existing }: {
   const [columns, setColumns] = useState<Record<RetrievalMode, Column>>(() => initial(existing));
   const [running, setRunning] = useState(false);
   const version = useRef(0);
+  const { usage } = useReviewerSession();
 
   useEffect(() => {
     version.current += 1;
@@ -32,6 +35,8 @@ export function CompareModes({ question, courseId, existing }: {
 
   if (!question || !courseId) return null;
   const pending = MODES.filter((mode) => columns[mode].status !== "done");
+
+  const questionsLeft = usage ? left(usage, "questions") : Infinity;
 
   async function run(): Promise<void> {
     const current = ++version.current;
@@ -66,9 +71,10 @@ export function CompareModes({ question, courseId, existing }: {
       <div className="border-t border-line p-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="max-w-md text-meta leading-5 text-ink-muted">
-            Runs this question in each remaining mode: {pending.length} more live {pending.length === 1 ? "request" : "requests"}, each of which may call the AI provider and use shared quota. Differences are shown; no winner is scored.
+            Runs this question again in the other modes and shows what changed. No winner is scored.
+            {usage && pending.length ? <> Uses {plural(pending.length, "question")}; you have {questionsLeft} left today.</> : null}
           </p>
-          <button type="button" className="btn-secondary btn-sm" disabled={running || pending.length === 0} onClick={() => void run()}>
+          <button type="button" className="btn-secondary btn-sm" disabled={running || pending.length === 0 || questionsLeft < pending.length} onClick={() => void run()}>
             {running ? <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : null}
             {pending.length === 0 ? "All modes run" : running ? "Running…" : `Run ${pending.length} ${pending.length === 1 ? "mode" : "modes"}`}
           </button>

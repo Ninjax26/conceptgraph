@@ -4,6 +4,8 @@ import {
   Network, Settings2, Trash2, UploadCloud, X,
 } from "lucide-react";
 
+import { AccountView } from "../components/account/AccountView";
+import { Avatar, UsageMeter } from "../components/account/UsageMeter";
 import { SourceList, type EvidenceSource } from "../components/evidence";
 import PdfPreviewModal from "../components/PdfPreviewModal";
 import RevisionComparison from "../components/RevisionComparison";
@@ -18,6 +20,7 @@ import { buildGraphElements } from "../lib/graphElements";
 import { useMediaQuery } from "../lib/hooks";
 import { graphEmptyState } from "../lib/retrievalStatus";
 import { cleanError, graphStatusLabel } from "../lib/uploadLabels";
+import { left, plural, refreshUsage, resetTime } from "../lib/usage";
 import { cn } from "../lib/utils";
 import {
   API_BASE_URL,
@@ -44,8 +47,8 @@ const QUESTION_STARTERS = [
   "Explain the hardest concept with a simple example.",
 ];
 
-type View = "ask" | "library" | "revisions" | "system";
-const VIEWS: View[] = ["ask", "library", "revisions", "system"];
+type View = "ask" | "library" | "revisions" | "system" | "account";
+const VIEWS: View[] = ["ask", "library", "revisions", "system", "account"];
 
 function initialView(): View {
   const value = new URLSearchParams(window.location.search).get("view");
@@ -54,7 +57,12 @@ function initialView(): View {
 
 export default function Dashboard(): JSX.Element {
   const session = useReviewerSession();
-  const [view, setViewState] = useState<View>(initialView);
+  const usage = session.usage;
+  const questionsLeft = usage ? left(usage, "questions") : null;
+  const outOfQuestions = questionsLeft === 0;
+  const [requestedView, setViewState] = useState<View>(initialView);
+  // The account page exists only for personal accounts.
+  const view: View = requestedView === "account" && !usage ? "ask" : requestedView;
   const [question, setQuestion] = useState("");
   const [retrievalMode, setRetrievalMode] = useState<RetrievalMode>("two_hop");
   const [courseId, setCourseId] = useState("");
@@ -100,7 +108,7 @@ export default function Dashboard(): JSX.Element {
 
   const graphElements = useMemo(() => buildGraphElements(response?.graph_context ?? []), [response]);
   const selectedCourse = courses.find((course) => course.course_id === courseId);
-  const canSubmitQuery = question.trim().length > 0 && Boolean(selectedCourse && selectedCourse.ready_documents > 0);
+  const canSubmitQuery = !outOfQuestions && question.trim().length > 0 && Boolean(selectedCourse && selectedCourse.ready_documents > 0);
   const filteredUploads = uploadJobs
     .filter((job) => queueFilter === "all" || job.status === queueFilter)
     .sort((left, right) => {
@@ -251,6 +259,7 @@ export default function Dashboard(): JSX.Element {
       }));
 
       if (terminalUpdates.length > 0) {
+        refreshUsage();
         void getProviderStatus().then(setProviderStatus).catch(() => undefined);
         try {
           const nextCourses = await listCourses();
@@ -469,6 +478,11 @@ export default function Dashboard(): JSX.Element {
   const composer = (
     <form onSubmit={(event) => void handleSubmit(event)} className="shrink-0 border-t border-line bg-canvas/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur sm:px-6">
       <div className="mx-auto w-full max-w-[46rem]">
+        {outOfQuestions && usage ? (
+          <p role="status" className="mb-2.5 rounded-lg bg-warning-soft px-3.5 py-2.5 text-sm leading-6">
+            <span className="font-semibold text-warning">You've used today's {plural(usage.limits.questions, "question")}.</span> More at {resetTime()}. Your library stays open.
+          </p>
+        ) : null}
         <div className="rounded-xl border border-line-control/60 bg-surface shadow-lift transition-[border-color,box-shadow] duration-150 focus-within:border-accent focus-within:shadow-[0_0_0_3px_rgb(var(--accent)/0.14)]">
           <label htmlFor="question" className="sr-only">Question</label>
           <textarea
@@ -525,8 +539,9 @@ export default function Dashboard(): JSX.Element {
             </button>
           </div>
         </div>
-        <p id="composer-help" className="mt-1.5 hidden text-[11.5px] text-ink-muted sm:block">
-          <Kbd>Ctrl</Kbd>/<Kbd>⌘</Kbd> + <Kbd>Enter</Kbd> to ask · {MODE_LABEL[retrievalMode]}: {retrievalMode === "vector_only" ? "passages similar to your question" : retrievalMode === "one_hop" ? "plus direct prerequisites" : "plus prerequisites up to two steps back"}
+        <p id="composer-help" className="mt-1.5 text-[11.5px] text-ink-muted">
+          {usage && !outOfQuestions ? <span className="tabular">{plural(questionsLeft ?? 0, "question")} left today<span className="hidden sm:inline"> · </span></span> : null}
+          <span className="hidden sm:inline"><Kbd>Ctrl</Kbd>/<Kbd>⌘</Kbd> + <Kbd>Enter</Kbd> to ask · {MODE_LABEL[retrievalMode]}: {retrievalMode === "vector_only" ? "passages similar to your question" : retrievalMode === "one_hop" ? "plus direct prerequisites" : "plus prerequisites up to two steps back"}</span>
         </p>
       </div>
     </form>
@@ -560,6 +575,8 @@ export default function Dashboard(): JSX.Element {
         onCitation={onCitation}
         course={selectedCourse}
         starters={QUESTION_STARTERS}
+        onUpload={() => setIsUploadModalOpen(true)}
+        preparing={queueMetrics.active > 0}
         onStarter={(text) => { setQuestion(text); window.requestAnimationFrame(() => document.getElementById("question")?.focus()); }}
       />
       {response && answeredQuestion ? (
@@ -708,22 +725,35 @@ export default function Dashboard(): JSX.Element {
           ))}
         </ul>
         {session.protectionEnabled ? (
-          compact ? (
+          usage ? (
+            compact ? (
+              <button type="button" onClick={() => setView("account")} aria-current={view === "account" ? "page" : undefined} className="icon-btn tooltip tooltip-right" data-tip={`Account · ${questionsLeft} questions left`} aria-label="Account and usage">
+                <Avatar name={session.name || session.email || "?"} />
+              </button>
+            ) : (
+              <div className="border-t border-line pt-3">
+                <UsageMeter className="px-1" label="Questions today" used={usage.used.questions} limit={usage.limits.questions} />
+                <div className="mt-3 flex items-center gap-0.5">
+                  <button type="button" onClick={() => setView("account")} aria-current={view === "account" ? "page" : undefined}
+                    className={cn("flex min-w-0 flex-1 items-center gap-2.5 rounded-md p-1.5 text-left transition-colors duration-100", view === "account" ? "bg-surface-hover" : "hover:bg-surface-hover/70")}>
+                    <Avatar name={session.name || session.email || "?"} />
+                    <span className="min-w-0">
+                      <span className="block truncate text-[13px] font-medium">{session.name || session.email}</span>
+                      <span className="block text-[11.5px] text-ink-muted">Account and usage</span>
+                    </span>
+                  </button>
+                  <button type="button" onClick={session.endSession} className="icon-btn tooltip tooltip-end" data-tip="Sign out" aria-label="Sign out"><LogOut className="h-4 w-4" aria-hidden="true" /></button>
+                </div>
+              </div>
+            )
+          ) : compact ? (
             <button type="button" onClick={session.endSession} className="icon-btn tooltip tooltip-right" data-tip="End session" aria-label="Sign out">
               <LogOut className="h-4 w-4" aria-hidden="true" />
             </button>
           ) : (
             <div className="rounded-md border border-line bg-surface px-2.5 py-2">
-              <p className="truncate text-[12px] font-medium text-ink-secondary">{session.email ?? "Verified reviewer session"}</p>
-              {session.usage ? (
-                <div className="mt-2 space-y-1 text-xs text-ink-secondary" aria-label="Personal usage">
-                  <p>{session.usage.used.documents}/{session.usage.limits.documents} PDFs · {session.usage.used.courses}/{session.usage.limits.courses} courses</p>
-                  <progress aria-label="Storage used" className="h-1.5 w-full accent-current" max={session.usage.limits.source_bytes} value={session.usage.used.source_bytes} />
-                  <p>{(session.usage.used.source_bytes / 1048576).toFixed(1)} / {session.usage.limits.source_bytes / 1048576} MB</p>
-                  <p>{session.usage.used.questions}/{session.usage.limits.questions} questions · {session.usage.used.uploads}/{session.usage.limits.uploads} uploads</p>
-                  <p className="text-ink-muted">Daily limits reset at 00:00 UTC</p>
-                </div>
-              ) : <p className="text-[11px] text-ink-muted">Shared workspace · uploads expire</p>}
+              <p className="truncate text-[12px] font-medium text-ink-secondary">Verified reviewer session</p>
+              <p className="text-[11px] text-ink-muted">Shared workspace · uploads expire</p>
               <button type="button" onClick={session.endSession} className="btn-ghost btn-sm -ml-2 mt-1"><LogOut className="h-3.5 w-3.5" aria-hidden="true" /> Sign out</button>
             </div>
           )
@@ -743,7 +773,7 @@ export default function Dashboard(): JSX.Element {
     </nav>
   );
 
-  const viewTitle = { ask: "Ask", library: "Library", revisions: "Revisions", system: "System" }[view];
+  const viewTitle = { ask: "Ask", library: "Library", revisions: "Revisions", system: "System", account: "Account" }[view];
 
   return (
     <div className="flex h-[calc(100dvh-56px)] min-h-[560px]">
@@ -759,7 +789,7 @@ export default function Dashboard(): JSX.Element {
         onClose={() => setIsUploadModalOpen(false)}
         onUploaded={handleUploadCreated}
         courses={courses}
-        defaultCourseId={courseId}
+        defaultCourse={selectedCourse?.course_name ?? ""}
         onViewLibrary={() => setView("library")}
       />
       <Dialog
@@ -805,7 +835,14 @@ export default function Dashboard(): JSX.Element {
             </button>
             <span className="text-[14px] font-semibold">{viewTitle}</span>
             {selectedCourse ? <span className="min-w-0 truncate text-meta text-ink-muted">· {selectedCourse.course_name}</span> : null}
-            {queueMetrics.active ? <span className="badge-info ml-auto tabular">{queueMetrics.active} processing</span> : null}
+            <span className="ml-auto flex shrink-0 items-center gap-1.5">
+              {queueMetrics.active ? <span className="badge-info tabular">{queueMetrics.active} processing</span> : null}
+              {usage ? (
+                <button type="button" className="icon-btn" aria-label="Account and usage" aria-current={view === "account" ? "page" : undefined} onClick={() => setView("account")}>
+                  <Avatar name={session.name || session.email || "?"} className="h-7 w-7 text-[11px]" />
+                </button>
+              ) : null}
+            </span>
           </div>
         ) : null}
         <div className="min-h-0 flex-1">
@@ -830,6 +867,8 @@ export default function Dashboard(): JSX.Element {
                 ingestionAvailable={ingestionAvailable}
                 graphAvailable={graphAvailable}
                 onUpload={() => setIsUploadModalOpen(true)}
+                courses={courses}
+                onAccount={usage ? () => setView("account") : undefined}
                 onPreview={(job) => setSelectedPreview({ title: job.original_filename, previewUrl: `${API_BASE_URL}/ingest/uploads/${job.upload_id}/preview` })}
                 onRetry={(job) => void handleRetry(job)}
                 retryingUploadId={retryingUploadId}
@@ -853,6 +892,7 @@ export default function Dashboard(): JSX.Element {
               </div>
             </div>
           ) : null}
+          {view === "account" ? <div className="scroll-pane h-full"><AccountView onLibrary={() => setView("library")} /></div> : null}
           {view === "system" ? (
             <div className="scroll-pane h-full">
               <SystemView

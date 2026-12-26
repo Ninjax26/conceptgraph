@@ -2,7 +2,7 @@ import { FormEvent, ReactNode, useEffect, useMemo, useState } from "react";
 import { ArrowRight, BookOpen, CloudOff, KeyRound, LoaderCircle, RotateCw, ShieldCheck } from "lucide-react";
 
 import PersonalWorkspace from "./PersonalWorkspace";
-import { SessionContext } from "@/components/SessionContext";
+import { SessionContext, type Usage } from "@/components/SessionContext";
 import { Spinner } from "@/components/ui/primitives";
 import { cleanError } from "@/lib/uploadLabels";
 import { createAuthSession, deleteAuthSession, getAuthSession } from "@/services/api";
@@ -10,7 +10,7 @@ import { createAuthSession, deleteAuthSession, getAuthSession } from "@/services
 type AccessState = "checking" | "locked" | "unlocked" | "error";
 
 export default function DemoAccessGate({ children }: { children: ReactNode }): JSX.Element {
-  const [personal, setPersonal] = useState<{url: string; publishableKey: string}>();
+  const [personal, setPersonal] = useState<{url: string; publishableKey: string; limits?: Usage["limits"]}>();
   const [state, setState] = useState<AccessState>("checking");
   const [accessCode, setAccessCode] = useState("");
   const [message, setMessage] = useState("");
@@ -35,7 +35,7 @@ export default function DemoAccessGate({ children }: { children: ReactNode }): J
       .then((session) => {
         if (!active) return;
         if (session.supabase_url && session.publishable_key) {
-          setPersonal({url: session.supabase_url, publishableKey: session.publishable_key});
+          setPersonal({url: session.supabase_url, publishableKey: session.publishable_key, limits: session.limits});
           return;
         }
         setProtectionEnabled(session.enabled);
@@ -44,7 +44,7 @@ export default function DemoAccessGate({ children }: { children: ReactNode }): J
       .catch(() => {
         if (!active) return;
         setState("error");
-        setMessage("The API didn't respond, so access couldn't be verified. The free-tier server may be waking up.");
+        setMessage("The server sleeps when nobody is using it and takes about 30 seconds to wake. The sample works without it.");
       });
     return () => { active = false; };
   }, [attempt]);
@@ -77,10 +77,20 @@ export default function DemoAccessGate({ children }: { children: ReactNode }): J
   }), [protectionEnabled]);
 
   if (personal) return <PersonalWorkspace {...personal}>{children}</PersonalWorkspace>;
-  if (state === "checking") {
+  if (state === "checking") return <Connecting />;
+
+  if (state === "error") {
     return (
-      <main className="grid min-h-[calc(100dvh-56px)] place-items-center p-6 text-sm text-ink-secondary">
-        <Spinner label="Verifying workspace access…" />
+      <main className="grid min-h-[calc(100dvh-56px)] place-items-center px-5 py-12">
+        <div role="alert" className="rise-in w-full max-w-md text-center">
+          <CloudOff className="mx-auto h-8 w-8 text-warning" aria-hidden="true" />
+          <h1 className="mt-5 font-serif text-[32px] font-medium leading-tight tracking-[-0.02em]">The workspace isn't answering</h1>
+          <p className="mt-3 text-[15px] leading-7 text-ink-secondary">{message}</p>
+          <div className="mt-7 flex flex-wrap justify-center gap-2">
+            <button type="button" onClick={() => setAttempt((value) => value + 1)} className="btn-primary btn-lg"><RotateCw className="h-4 w-4" aria-hidden="true" /> Try again</button>
+            <a href="/sample" data-route className="btn-secondary btn-lg">Open the sample</a>
+          </div>
+        </div>
       </main>
     );
   }
@@ -99,15 +109,6 @@ export default function DemoAccessGate({ children }: { children: ReactNode }): J
             Upload course PDFs, follow their processing, and ask live questions with cited sources.
           </p>
 
-          {state === "error" ? (
-            <div role="alert" className="mt-7 rounded-lg border border-warning/30 bg-warning-soft/60 p-4">
-              <p className="flex items-center gap-2 font-semibold text-warning"><CloudOff className="h-4 w-4" aria-hidden="true" /> Can't reach the server</p>
-              <p className="mt-1 text-sm leading-6 text-ink-secondary">{message}</p>
-              <button type="button" onClick={() => setAttempt((value) => value + 1)} className="btn-secondary btn-sm mt-3">
-                <RotateCw className="h-3.5 w-3.5" aria-hidden="true" /> Try again
-              </button>
-            </div>
-          ) : (
             <form onSubmit={(event) => void unlock(event)} className="mt-7 space-y-3">
               <label className="label block" htmlFor="demo-access-code">Access code</label>
               <div className="relative">
@@ -137,7 +138,6 @@ export default function DemoAccessGate({ children }: { children: ReactNode }): J
                 {submitting ? "Verifying…" : "Continue"}
               </button>
             </form>
-          )}
           <p className="mt-6 border-t border-line pt-4 text-meta leading-5 text-ink-muted">
             The workspace is shared: other reviewers can see your uploads, and uploads are removed automatically after a few days. Use non-confidential material.
           </p>
@@ -153,6 +153,24 @@ export default function DemoAccessGate({ children }: { children: ReactNode }): J
             Explore sample <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </a>
         </aside>
+      </div>
+    </main>
+  );
+}
+
+function Connecting(): JSX.Element {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSlow(true), 4000);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return (
+    <main className="grid min-h-[calc(100dvh-56px)] place-items-center p-6 text-center text-ink-secondary">
+      <div>
+        <Spinner label="Connecting to your workspace…" />
+        <p role="status" className="mx-auto mt-3 min-h-[4.5rem] max-w-xs text-sm leading-6 text-ink-muted">
+          {slow ? <>The server was asleep and is waking up, which takes about 30 seconds. <a href="/sample" data-route className="text-accent underline underline-offset-2">Open the sample</a> meanwhile.</> : null}
+        </p>
       </div>
     </main>
   );

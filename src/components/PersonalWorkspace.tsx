@@ -1,23 +1,27 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { ShieldCheck } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+
+import { SignInScreen, type Notice, type SignInPhase } from "@/components/account/SignInScreen";
+import { untilReset } from "@/lib/usage";
 import { account } from "@/services/account";
 import { API_BASE_URL, fetchJson } from "@/services/api";
 import { SessionContext, type Usage } from "./SessionContext";
-import { Spinner } from "./ui/primitives";
 
-export default function PersonalWorkspace({ url, publishableKey, children }: {
-  url: string; publishableKey: string; children: ReactNode;
+export default function PersonalWorkspace({ url, publishableKey, limits, children }: {
+  url: string; publishableKey: string; limits?: Usage["limits"]; children: ReactNode;
 }) {
-  const [email, setEmail] = useState("");
+  const [profile, setProfile] = useState({ name: "", email: "" });
   const [usage, setUsage] = useState<Usage>();
-  const [loading, setLoading] = useState(true);
-  const [message, setMessage] = useState("");
-  const [retry, setRetry] = useState(0);
+  const [phase, setPhase] = useState<SignInPhase>("checking");
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const expiredRef = useRef(false);
 
   useEffect(() => {
     let active = true;
     let revision = 0;
     let timer: number;
+    let midnight: number;
+    expiredRef.current = false;
     const refresh = async () => {
       const current = ++revision;
       const result = await fetchJson<Usage>(API_BASE_URL + "/auth/usage", { cache: "no-store" });
@@ -25,58 +29,85 @@ export default function PersonalWorkspace({ url, publishableKey, children }: {
     };
     const expired = () => {
       revision++;
+      expiredRef.current = true;
       setUsage(undefined);
-      setMessage("Your session could not be verified. Please sign in again.");
-      setLoading(false);
+      setPhase("signed-out");
+      setNotice({ tone: "info", text: "You were signed out because your session ended. Sign in to pick up where you left off." });
     };
+    // A failed refresh keeps the last known numbers; the API still enforces every limit.
     const changed = () => {
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => void refresh().catch(() => setMessage("Usage unavailable.")), 250);
+      timer = window.setTimeout(() => void refresh().catch(() => undefined), 250);
     };
+    const visible = () => { if (document.visibilityState === "visible" && revision > 0 && !expiredRef.current) changed(); };
+    const scheduleReset = () => {
+      midnight = window.setTimeout(() => { if (revision > 0 && !expiredRef.current) changed(); scheduleReset(); }, untilReset() + 1000);
+    };
+    // Going back from Google can restore this page mid-redirect.
+    const restored = (event: PageTransitionEvent) => { if (event.persisted) setPhase((value) => value === "redirecting" ? "signed-out" : value); };
     window.addEventListener("conceptgraph:session-expired", expired);
     window.addEventListener("conceptgraph:usage", changed);
+    window.addEventListener("pageshow", restored);
+    document.addEventListener("visibilitychange", visible);
+    scheduleReset();
     void (async () => {
       const auth = (await account(url, publishableKey)).auth;
       const { data, error } = await auth.getSession();
       if (!active) return;
       if (error) throw error;
+      const params = new URLSearchParams(location.search);
       if (data.session) {
-        setEmail(data.session.user.email ?? "Personal workspace");
-        await refresh();
-      } else if (new URLSearchParams(location.search).has("error")) {
-        setMessage("Sign-in was cancelled. You can try again.");
+        const { user_metadata: metadata, email } = data.session.user;
+        setProfile({ name: String(metadata?.full_name ?? metadata?.name ?? ""), email: email ?? "" });
+        try {
+          await refresh();
+        } catch {
+          if (active && !expiredRef.current) setPhase("unreachable");
+        }
+        return;
       }
-      if (active) setLoading(false);
+      if (params.has("error")) {
+        setNotice(params.get("error") === "access_denied"
+          ? { tone: "info", text: "Google sign-in was cancelled. Nothing was shared." }
+          : { tone: "danger", text: "Google couldn't complete the sign-in. Try again in a moment." });
+        for (const key of ["error", "error_code", "error_description"]) params.delete(key);
+        const search = params.toString();
+        window.history.replaceState(window.history.state, "", location.pathname + (search ? `?${search}` : ""));
+      }
+      setPhase("signed-out");
     })().catch(() => {
-      if (active) {
-        setLoading(false);
-        setMessage("We couldn't verify your account. Try again or continue with the public sample.");
-      }
+      if (!active) return;
+      setPhase("signed-out");
+      setNotice({ tone: "danger", text: "We couldn't check your sign-in. Check your connection and try again." });
     });
     return () => {
       active = false;
       window.clearTimeout(timer);
+      window.clearTimeout(midnight);
       window.removeEventListener("conceptgraph:session-expired", expired);
       window.removeEventListener("conceptgraph:usage", changed);
+      window.removeEventListener("pageshow", restored);
+      document.removeEventListener("visibilitychange", visible);
     };
-  }, [url, publishableKey, retry]);
+  }, [url, publishableKey, attempt]);
 
   async function signIn() {
-    setLoading(true);
+    setPhase("redirecting");
+    setNotice(null);
     try {
       const { error } = await (await account(url, publishableKey)).auth.signInWithOAuth({
         provider: "google", options: { redirectTo: location.origin + "/dashboard", queryParams: { prompt: "select_account" } },
       });
       if (error) throw error;
     } catch {
-      setMessage("Google sign-in is unavailable. Please try again.");
-      setLoading(false);
+      setPhase("signed-out");
+      setNotice({ tone: "danger", text: "Google sign-in didn't open. Check your connection and try again." });
     }
   }
 
-  async function signOut() {
+  const signOut = useCallback(async () => {
     setUsage(undefined);
-    setLoading(true);
+    setPhase("checking");
     try {
       await (await account(url, publishableKey)).auth.signOut({ scope: "local" });
     } finally {
@@ -84,25 +115,19 @@ export default function PersonalWorkspace({ url, publishableKey, children }: {
       for (const key of Object.keys(sessionStorage)) if (key.startsWith(prefix)) sessionStorage.removeItem(key);
       location.replace("/");
     }
-  }
+  }, [url, publishableKey]);
 
-  if (loading) return <main className="grid min-h-[60vh] place-items-center"><Spinner label="Checking account…" /></main>;
-  if (usage) return (
-    <SessionContext.Provider value={{ protectionEnabled: true, email, usage, endSession: () => void signOut() }}>
-      {children}
-    </SessionContext.Provider>
-  );
+  const session = useMemo(() => ({ protectionEnabled: true, ...profile, usage, endSession: () => void signOut() }), [profile, usage, signOut]);
+
+  if (usage) return <SessionContext.Provider value={session}>{children}</SessionContext.Provider>;
   return (
-    <main className="grid min-h-[80dvh] place-items-center px-4 py-12">
-      <section className="rise-in w-full max-w-md rounded-xl border border-line bg-surface p-7 shadow-overlay sm:p-9">
-        <p className="eyebrow flex items-center gap-2"><ShieldCheck size={16} /> Personal workspace</p>
-        <h1 className="mt-4 text-3xl font-semibold tracking-tight">Your private library</h1>
-        <p className="mt-3 text-sm leading-6 text-ink-secondary">Keep your course PDFs together, explore their connections and ask questions with page citations.</p>
-        <button className="btn-primary btn-lg mt-7 w-full" onClick={() => void signIn()}>Continue with Google</button>
-        {message && <p role="alert" className="mt-3 text-sm text-danger">{message} <button className="underline" onClick={() => { setLoading(true); setMessage(""); setRetry(retry + 1); }}>Retry</button></p>}
-        <a href="/sample" data-route className="btn-secondary btn-lg mt-3 w-full">Explore the public sample</a>
-        <p className="mt-6 border-t border-line pt-4 text-xs leading-5 text-ink-muted">Other users cannot access your library. External AI services process document content and questions. Only upload material you can share with those services. <a className="underline" href="/privacy.html">Privacy policy</a></p>
-      </section>
-    </main>
+    <SignInScreen
+      phase={phase}
+      notice={notice}
+      limits={limits}
+      onSignIn={() => void signIn()}
+      onRetry={() => { setPhase("checking"); setNotice(null); setAttempt((value) => value + 1); }}
+      onSignOut={() => void signOut()}
+    />
   );
 }

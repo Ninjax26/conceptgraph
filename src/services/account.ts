@@ -15,6 +15,10 @@ export function account(url: string, key: string) {
 export async function accessToken() {
   if (!client) return null;
   const { data, error } = await (await client).auth.getSession();
-  if (error || !data.session) throw new Error("Please sign in again.");
+  if (error || !data.session) {
+    // The session ended in this tab. Return to sign-in instead of failing request by request.
+    if (!error) window.dispatchEvent(new CustomEvent("conceptgraph:session-expired"));
+    throw new Error("Please sign in again.");
+  }
   return data.session.access_token;
 }

@@ -1,3 +1,4 @@
+import type { Usage } from "@/components/SessionContext";
 import { accessToken } from "./account";
 import { readQueryStream, type QueryProgress } from "./queryStream";
 
@@ -227,7 +228,8 @@ async function fetchWithTimeout(url: string, options: RequestInit & { timeout?: 
     if (target.origin !== base.origin || !target.pathname.startsWith(base.pathname + "/")) {
       throw new Error("Unexpected API location.");
     }
-    if (!url.startsWith(API_BASE_URL + "/public/")) {
+    // Neither needs an identity, and both must work after signing out in this tab.
+    if (!url.startsWith(API_BASE_URL + "/public/") && url !== API_BASE_URL + "/auth/session") {
       const token = await accessToken();
       if (token) headers.set("Authorization", "Bearer " + token);
     }
@@ -288,6 +290,7 @@ export interface AuthSessionStatus {
   authenticated: boolean;
   supabase_url?: string;
   publishable_key?: string;
+  limits?: Usage["limits"];
   expires_in_seconds: number | null;
 }
 

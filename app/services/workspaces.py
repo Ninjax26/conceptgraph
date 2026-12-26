@@ -42,6 +42,12 @@ def today():
     return datetime.now(timezone.utc).date().isoformat()
 
 
+def limits():
+    return dict(questions=settings.personal_questions, uploads=settings.personal_uploads,
+                documents=settings.personal_documents, courses=settings.personal_courses,
+                source_bytes=settings.personal_storage_mb * 1024**2, pages=settings.personal_pages, pending=1)
+
+
 async def usage(session):
     workspace = owner(session)
     if not workspace:
@@ -56,10 +62,7 @@ async def usage(session):
     return {
         "used": dict(questions=row.questions if row else 0, uploads=row.uploads if row else 0,
                      documents=documents, courses=courses, source_bytes=size, pages=pages, pending=pending),
-        "limits": dict(questions=settings.personal_questions, uploads=settings.personal_uploads,
-                       documents=settings.personal_documents, courses=settings.personal_courses,
-                       source_bytes=settings.personal_storage_mb * 1024**2,
-                       pages=settings.personal_pages, pending=1),
+        "limits": limits(),
     }
 
 
@@ -70,17 +73,17 @@ async def reserve(session, kind, *, new_bytes=None, new_pages=0):
     if kind == "uploads":
         # Caller holds the same transaction-scoped admission lock as global accounting.
         stats = await usage(session)
-        used, limits = stats["used"], stats["limits"]
+        used, allowed = stats["used"], stats["limits"]
         if used["pending"]:
             raise HTTPException(429, "Wait for your current PDF to finish processing.")
         if new_bytes is not None:
             # The new course has already been flushed, the new PDF has not.
-            if used["courses"] > limits["courses"] or used["documents"] >= limits["documents"]:
+            if used["courses"] > allowed["courses"] or used["documents"] >= allowed["documents"]:
                 raise HTTPException(429, "Your course or PDF limit is reached. Remove a PDF first.")
-            if used["source_bytes"] + new_bytes > limits["source_bytes"]:
+            if used["source_bytes"] + new_bytes > allowed["source_bytes"]:
                 raise HTTPException(429, "Your workspace storage is full.")
-            if used["pages"] + new_pages > limits["pages"]:
-                left = max(0, limits["pages"] - used["pages"])
+            if used["pages"] + new_pages > allowed["pages"]:
+                left = max(0, allowed["pages"] - used["pages"])
                 raise HTTPException(429, f"This PDF has {new_pages} pages and your workspace has room for {left}. "
                                          "Remove a PDF or upload a shorter one.")
     column, cap = {

@@ -11,3 +11,5 @@ class AuthSessionResponse(BaseModel):
     supabase_url: str | None = None
     publishable_key: str | None = None
     expires_in_seconds: int | None = None
+    # Per-account allowances, so the sign-in screen states the configured values.
+    limits: dict[str, int] | None = None

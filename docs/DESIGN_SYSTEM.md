@@ -72,6 +72,14 @@ No external font requests. Eyebrows are 11px monospace uppercase with tracking; 
 - `EmptyState`, `Spinner`, `IndeterminateBar` (used when no percentage is available; never fake progress).
 - `.citation` markers and the `CitationMarker` preview (fixed-positioned, flips near edges), `SourceCard`, `AnswerBody` (safe Markdown; `[Source N]` labels become citations only when N matches a returned source).
 
+## Accounts
+
+- **Sign-in** (`src/components/account/SignInScreen.tsx`): a lapis panel beside the form on wide screens, form only below 1024px. States: checking, signed out, opening Google, cancelled, failed, session ended, and signed in with the server unreachable.
+- **`google-btn`** uses Google's own colors, logo and wording. It is the one deliberate exception to token-only color.
+- **`UsageMeter`** shows an allowance as text plus a bar. The bar turns `warning` from 80%. Limits come from the API; never hard-code them.
+- Say why something is blocked before the person tries it, and when it frees up, in their local time.
+- Describe privacy exactly: other users cannot open the library, the developer runs the servers, and AI providers process the text.
+
 ## Knowledge graph
 
 Cytoscape, initialised once per view and restyled from tokens on theme change, preserving pan and zoom.

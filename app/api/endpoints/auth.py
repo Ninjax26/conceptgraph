@@ -3,7 +3,7 @@ from fastapi import Depends, APIRouter, HTTPException, Request, Response, status
 
 from app.core.identity import verified_workspace
 from app.core.database import get_postgres_session
-from app.services.workspaces import usage
+from app.services.workspaces import limits, usage
 from app.core.client_ip import client_ip
 from app.core.config import settings
 from app.schemas.auth import AccessCodeRequest, AuthSessionResponse
@@ -75,7 +75,7 @@ async def get_session(request: Request, response: Response) -> AuthSessionRespon
         except httpx.HTTPError as exc:
             raise HTTPException(503, "Sign-in verification unavailable.") from exc
         return AuthSessionResponse(enabled=True, authenticated=bool(workspace), supabase_url=settings.supabase_url,
-                                   publishable_key=settings.supabase_publishable_key)
+                                   publishable_key=settings.supabase_publishable_key, limits=limits())
     if not demo_access_service.enabled:
         return AuthSessionResponse(
             enabled=False,
