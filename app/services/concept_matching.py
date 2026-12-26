@@ -65,6 +65,12 @@ def stems(text: str, acronyms: frozenset[str] = frozenset()) -> list[str]:
     return result
 
 
+def is_generic_name(name: str) -> bool:
+    """True for names such as "Learning Path" that describe a lesson, not a subject."""
+    words = [word for word in re.findall(r"[a-z0-9]+", name.casefold()) if word not in _NAME_STOP]
+    return all(word in _GENERIC for word in words)
+
+
 @dataclass(frozen=True)
 class Anchor:
     concept_id: str

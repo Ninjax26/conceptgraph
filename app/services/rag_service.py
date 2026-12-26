@@ -21,6 +21,7 @@ from app.core.database import neo4j_driver, qdrant_client
 from app.core.probe_cache import SingleFlightCache
 from app.services.query_profile import measure, record
 from app.services.concept_matching import select_anchors
+from app.services.starter_questions import StarterConcept, starter_questions
 from app.services.graph_evidence import prerequisite_sources, wants_prerequisites
 from app.services.course_service import ReadyCourseContext
 from app.services.gemini_service import gemini_service
@@ -341,9 +342,9 @@ class RetrievalService:
             return await self._cached_graph_read("totals", version, fetch)
         totals_task = asyncio.create_task(read_totals())
         try:
-            with measure("graph_session_open"):
-                session_cm = self.graph_driver.session()
-                session = await session_cm.__aenter__()
+            # Opening a session is local; the first read below pays for the connection.
+            session_cm = self.graph_driver.session()
+            session = await session_cm.__aenter__()
             try:
                 async def fetch_names():
                     record("graph_names_miss")
@@ -400,6 +401,34 @@ class RetrievalService:
         if totals["total_nodes"] == 0 and any(getattr(document, "graph_node_count", 0) > 0 for document in getattr(context, "documents", ())):
             graph_result.metadata["projection_missing"] = True
         return graph_result
+
+    async def starter_questions(self, context: ReadyCourseContext) -> list[str]:
+        """Suggested questions for a course, cached until its graph changes."""
+        version = self._graph_version(context.graph_course_ids, context.document_ids,
+                                      getattr(context, "documents", ()))
+
+        async def fetch() -> list[str]:
+            async with self.graph_driver.session() as session:
+                result = await session.run(
+                    """
+                    MATCH (course:Course)-[:CONTAINS]->(concept:Concept)
+                    WHERE course.id IN $course_ids AND concept.upload_id IN $document_ids
+                    WITH course, concept ORDER BY concept.name, concept.id LIMIT 500
+                    RETURN concept.name AS name, concept.section_heading AS heading,
+                           COUNT { (concept)--(:Concept) } AS links,
+                           COLLECT {
+                             MATCH (before:Concept)-[:PREREQUISITE_OF]->(concept)
+                             WHERE (course)-[:CONTAINS]->(before) AND before.upload_id IN $document_ids
+                             RETURN before.name ORDER BY before.name LIMIT 5
+                           } AS prerequisites
+                    """,
+                    course_ids=context.graph_course_ids, document_ids=context.document_ids,
+                )
+                return starter_questions([
+                    StarterConcept(str(record["name"] or "").strip(), str(record["heading"] or "").strip(),
+                                   int(record["links"]), tuple(str(name) for name in record["prerequisites"] if name))
+                    async for record in result])
+        return await self._cached_graph_read("starters", version, fetch)
 
     async def fetch_course_graph(
         self,

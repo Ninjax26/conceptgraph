@@ -235,7 +235,7 @@ class GraphProfileTests(unittest.IsolatedAsyncioTestCase):
         with profile_query() as values:
             await service.execute_graph_retrieval("How does routing work?", _context())
         self.assertEqual(len(opened), 2)
-        for key in ("graph_session_open_ms", "graph_concept_names_ms", "graph_expansion_ms", "graph_totals_ms"):
+        for key in ("graph_concept_names_ms", "graph_expansion_ms", "graph_totals_ms"):
             self.assertIn(key, values)
         self.assertEqual(values["graph_names_miss"], 1)
         with profile_query() as values:

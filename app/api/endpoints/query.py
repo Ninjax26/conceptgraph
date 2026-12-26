@@ -22,7 +22,7 @@ from app.services.graph_evidence import (
     prerequisite_clause_refusal, score_graph_prerequisites, verified_prerequisite_evidence,
 )
 from app.services.course_service import CourseNotFoundError, CourseNotReadyError, CourseService
-from app.services.workspaces import reserve
+from app.services.workspaces import reserve, return_question
 from app.core.database import get_postgres_session
 
 
@@ -88,6 +88,28 @@ async def query_endpoint(
         stream_query(request, retrieval_service, db), media_type="application/x-ndjson",
         headers={"Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no"},
     )
+
+
+@router.get("/courses/{course_id}/starters")
+async def course_starters(
+    course_id: str,
+    retrieval_service: RetrievalService = Depends(get_retrieval_service),
+    db: AsyncSession = Depends(get_postgres_session),
+) -> dict[str, list[str]]:
+    """Questions this course can answer. Reads the graph only; never calls an AI provider."""
+    try:
+        context = await CourseService().get_ready_context(db, course_id)
+    except CourseNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except CourseNotReadyError:
+        return {"questions": []}
+    await db.commit()  # Release the connection while waiting; a rollback would expire the loaded records.
+    try:
+        return {"questions": await asyncio.wait_for(retrieval_service.starter_questions(context), timeout=8)}
+    except Exception:
+        # Suggestions are optional: an unavailable graph must not break the page.
+        logger.warning("Starter questions are unavailable", exc_info=True)
+        return {"questions": []}
 
 
 def _line(**event):
@@ -221,7 +243,7 @@ async def _answer(request, retrieval_service, db, progress, profile):
     except CourseNotReadyError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
-    await reserve(db, "questions")
+    charged_on = await reserve(db, "questions")
     course_ms = round((time.perf_counter() - query_started) * 1000, 2)
     progress("retrieving")
     key = scope_key(course_context, request.question, request.retrieval_mode)
@@ -239,6 +261,10 @@ async def _answer(request, retrieval_service, db, progress, profile):
     timings["course_resolution_ms"] = course_ms
     timings["generation_ms"] = 0.0
     if not sources:
+        # Nothing was generated, so a personal account gets the question back.
+        returned = await return_question(db, charged_on)
+        if returned is not None:
+            retrieval_result["graph_metadata"]["question_returned"] = returned
         timings["query_processing_ms"] = round((time.perf_counter() - query_started) * 1000, 2)
         return QueryResponse(
             answer="I could not find enough reliable course content to answer this confidently.",

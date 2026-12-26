@@ -39,7 +39,7 @@ export function ResultView({
   activeCitation: number | null;
   onCitation: (index: number) => void;
   course: CourseSummary | undefined;
-  starters: string[];
+  starters: string[] | null;
   onStarter: (text: string) => void;
   onUpload: () => void;
   /** A PDF is being processed and nothing is searchable yet. */
@@ -81,10 +81,12 @@ export function ResultView({
           <p className="flex items-center gap-2 text-[15px] font-semibold text-warning"><ShieldAlert className="h-4 w-4" aria-hidden="true" /> Not enough evidence</p>
           <p className="mt-1.5 text-[15px] leading-7">{response.confidence.reason || "No retrieved passage met the evidence threshold."}</p>
           <ul className="mt-2 list-disc space-y-0.5 pl-5 text-sm leading-6 text-ink-secondary">
-            <li>Rephrase the question with terms the course documents use.</li>
+            <li>Ask about one topic, using words from the documents. A whole-course summary has no single passage to cite.</li>
             <li>Inspect any passages below to see what was checked.</li>
             <li>Upload a document that covers this topic.</li>
           </ul>
+          {meta.question_returned === true ? <p className="mt-3 text-sm font-medium">This didn't use one of today's questions.</p>
+            : meta.question_returned === false ? <p className="mt-3 text-sm text-ink-secondary">This counted toward today's questions. The first few refusals each day don't.</p> : null}
         </div>
       ) : response.answer ? (
         <div className="relative mt-5">
@@ -157,6 +159,9 @@ function Diagnostics({ response }: { response: QueryResponse }): JSX.Element {
   }
   const timingOrder = ["graph_ms", "vector_ms", "retrieval_total_ms", "rerank_ms", "evidence_ms", "generation_ms", "query_processing_ms"];
   const timingEntries = timingOrder.filter((key) => typeof timings[key] === "number").map((key) => [key.replace(/_ms$/, "").replace(/_/g, " "), timings[key]] as const);
+  const graphSteps = ([["connect and count", "graph_totals_ms"], ["concept names", "graph_concept_names_ms"],
+    ["question search", "graph_expansion_ms"], ["course map", "graph_course_graph_ms"]] as const)
+    .filter(([, key]) => typeof timings[key] === "number");
   return (
     <details className="group mt-8 rounded-lg border border-line bg-surface">
       <summary className="flex cursor-pointer list-none items-center gap-2 px-3.5 py-2.5 text-toolbar font-medium text-ink-secondary hover:text-ink">
@@ -175,6 +180,13 @@ function Diagnostics({ response }: { response: QueryResponse }): JSX.Element {
         {timingEntries.length ? (
           <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-3 font-mono text-[11.5px] text-ink-muted">
             {timingEntries.map(([label, value]) => <span key={label} className="tabular">{label} <span className="text-ink-secondary">{Math.round(value)} ms</span></span>)}
+          </div>
+        ) : null}
+        {timings.graph_ms > 1 ? (
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11.5px] text-ink-muted">
+            <span>graph steps:</span>
+            {graphSteps.map(([label, key]) => <span key={key} className="tabular">{label} <span className="text-ink-secondary">{Math.round(timings[key])} ms</span></span>)}
+            {graphSteps.length < 4 ? <span>{graphSteps.length ? "others" : "all"} cached or not needed</span> : null}
           </div>
         ) : null}
       </div>
@@ -212,7 +224,7 @@ function ErrorState({ error, onRetry }: { error: string; onRetry: () => void }):
   );
 }
 
-function WelcomeState({ course, starters, onStarter, onUpload, preparing }: { course: CourseSummary | undefined; starters: string[]; onStarter: (text: string) => void; onUpload: () => void; preparing: boolean }): JSX.Element {
+function WelcomeState({ course, starters, onStarter, onUpload, preparing }: { course: CourseSummary | undefined; starters: string[] | null; onStarter: (text: string) => void; onUpload: () => void; preparing: boolean }): JSX.Element {
   return (
     <div className="mx-auto flex w-full max-w-[46rem] flex-col px-5 pt-10 sm:px-8 sm:pt-14">
       <h2 className="font-serif text-[30px] font-medium leading-[1.15] tracking-[-0.015em]">
@@ -235,9 +247,10 @@ function WelcomeState({ course, starters, onStarter, onUpload, preparing }: { co
               </div>
             ))}
           </dl>
-          <p className="mt-8 text-[13px] font-semibold">Try a starting question</p>
-          <div className="mt-3 grid gap-2">
-            {starters.map((starter) => (
+          {starters === null || starters.length ? <>
+          <p className="mt-8 text-[13px] font-semibold">Questions from your concept map</p>
+          <div className="mt-3 grid gap-2" aria-busy={starters === null}>
+            {starters === null ? [0, 1, 2].map((row) => <div key={row} className="skeleton h-[46px] rounded-lg" />) : starters.map((starter) => (
               <button key={starter} type="button" onClick={() => onStarter(starter)}
                 className="group flex items-center justify-between gap-3 rounded-lg border border-line bg-surface px-4 py-3 text-left text-sm text-ink-secondary transition-colors duration-100 hover:border-line-control hover:text-ink">
                 {starter}
@@ -245,7 +258,10 @@ function WelcomeState({ course, starters, onStarter, onUpload, preparing }: { co
               </button>
             ))}
           </div>
-          <p className="mt-3 text-meta text-ink-muted">Selecting a starter fills the question box; nothing is sent until you ask.</p>
+          <p className="mt-3 text-meta text-ink-muted">Choosing one fills the question box. Nothing is sent until you ask.</p>
+          </> : (
+            <p className="mt-8 max-w-lg text-sm leading-6 text-ink-secondary">Ask about one topic at a time, using words from your PDF. “What is photosynthesis?” finds a passage to cite; “summarize the course” doesn't.</p>
+          )}
         </>
       ) : (
         <div className="mt-6 flex flex-wrap items-center gap-2">

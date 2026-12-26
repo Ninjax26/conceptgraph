@@ -127,6 +127,9 @@ async def initialize_database_schema() -> None:
             "graph_edge_count": "INTEGER NOT NULL DEFAULT 0",
             "graph_status": "VARCHAR(32)",
         })
+        await _add_missing_columns(conn, "workspace_usage", {
+            "returned": "INTEGER NOT NULL DEFAULT 0",
+        })
         await _add_missing_columns(conn, "processing_attempts", {
             "last_heartbeat_at": "TIMESTAMPTZ",
         })

@@ -24,7 +24,7 @@ export function AccountView({ onLibrary }: { onLibrary: () => void }): JSX.Eleme
           <h2 id="today-heading" className="text-[16px] font-semibold">Today</h2>
           <p className="mt-0.5 text-[13px] text-ink-muted">Resets at {resetTime()} your time.</p>
           <div className="mt-5 space-y-5">
-            <UsageMeter label="Questions" used={used.questions} limit={limits.questions} note="Each retrieval mode you compare counts as one." />
+            <UsageMeter label="Questions" used={used.questions} limit={limits.questions} note="Each retrieval mode you compare counts as one. The first few refusals each day are free." />
             <UsageMeter label="Uploads" used={used.uploads} limit={limits.uploads} note="Retries and published page corrections count too." />
           </div>
         </section>

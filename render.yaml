@@ -102,6 +102,8 @@ services:
         sync: false
       - key: PERSONAL_QUESTIONS_PER_DAY
         value: "10"
+      - key: PERSONAL_FREE_REFUSALS_PER_DAY
+        value: "5"
       - key: PERSONAL_UPLOADS_PER_DAY
         value: "2"
       - key: PERSONAL_DOCUMENTS

@@ -75,6 +75,8 @@ export interface QueryResponse {
     requested_mode?: RetrievalMode;
     fallback_reason?: string;
     projection_missing?: boolean;
+    /** Personal accounts: whether a refused question was given back. */
+    question_returned?: boolean;
     candidates?: {
       candidate_limit: number;
       embedding_execution?: "local" | "hosted_in_dense_search";
@@ -359,6 +361,12 @@ export async function sendQuery(
   } finally {
     window.dispatchEvent(new Event("conceptgraph:usage"));
   }
+}
+
+/** Questions this course can answer, chosen from its concept graph. Costs nothing. */
+export async function getStarters(courseId: string): Promise<string[]> {
+  const result = await fetchJson<{ questions: string[] }>(`${API_BASE_URL}/courses/${encodeURIComponent(courseId)}/starters`, {});
+  return result.questions;
 }
 
 export async function getProviderStatus(): Promise<ProviderStatusResponse> {

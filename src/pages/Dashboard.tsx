@@ -33,6 +33,7 @@ import {
   getUploadStatus,
   getProviderStatus,
   getReadiness,
+  getStarters,
   listCourses,
   listUploadPage,
   retryUpload,
@@ -41,11 +42,6 @@ import {
 } from "../services/api";
 
 const ConceptGraphCanvas = lazy(() => import("../components/ConceptGraphCanvas"));
-const QUESTION_STARTERS = [
-  "Summarize the most important concepts in this course.",
-  "What should I learn first, and why?",
-  "Explain the hardest concept with a simple example.",
-];
 
 type View = "ask" | "library" | "revisions" | "system" | "account";
 const VIEWS: View[] = ["ask", "library", "revisions", "system", "account"];
@@ -108,6 +104,19 @@ export default function Dashboard(): JSX.Element {
 
   const graphElements = useMemo(() => buildGraphElements(response?.graph_context ?? []), [response]);
   const selectedCourse = courses.find((course) => course.course_id === courseId);
+  const starterKey = selectedCourse && selectedCourse.ready_documents > 0
+    ? `${selectedCourse.course_id}:${selectedCourse.ready_documents}:${selectedCourse.graph_node_count}` : "";
+  // null while loading; an empty list means the course has no concept map to draw from.
+  const [starters, setStarters] = useState<string[] | null>(null);
+  useEffect(() => {
+    setStarters(null);
+    if (!starterKey) return undefined;
+    let active = true;
+    getStarters(courseId).then((questions) => { if (active) setStarters(questions); }).catch(() => { if (active) setStarters([]); });
+    return () => { active = false; };
+    // starterKey changes with the course and with its graph.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [starterKey]);
   const canSubmitQuery = !outOfQuestions && question.trim().length > 0 && Boolean(selectedCourse && selectedCourse.ready_documents > 0);
   const filteredUploads = uploadJobs
     .filter((job) => queueFilter === "all" || job.status === queueFilter)
@@ -574,7 +583,7 @@ export default function Dashboard(): JSX.Element {
         activeCitation={activeCitation}
         onCitation={onCitation}
         course={selectedCourse}
-        starters={QUESTION_STARTERS}
+        starters={starters}
         onUpload={() => setIsUploadModalOpen(true)}
         preparing={queueMetrics.active > 0}
         onStarter={(text) => { setQuestion(text); window.requestAnimationFrame(() => document.getElementById("question")?.focus()); }}

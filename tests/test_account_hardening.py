@@ -3,6 +3,7 @@ import asyncio
 import os
 import time
 import unittest
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
@@ -36,7 +37,7 @@ BY_IDENTIFIER = {  # Take an identifier; another account's must look like it doe
     ("GET", "/ingest/uploads/{upload_id}/preview"), ("DELETE", "/ingest/uploads/{upload_id}"),
     ("GET", "/ingest/uploads/{upload_id}/extraction/{page_number}"),
     ("POST", "/ingest/uploads/{upload_id}/extraction/{page_number}"),
-    ("GET", "/courses/{course_id}/revisions"), ("POST", "/courses/{course_id}/revisions/compare"),
+    ("GET", "/courses/{course_id}/starters"), ("GET", "/courses/{course_id}/revisions"), ("POST", "/courses/{course_id}/revisions/compare"),
     ("POST", "/query"),
 }
 
@@ -238,6 +239,61 @@ class IsolationMatrixTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual((used["pages"], used["uploads"], used["documents"]), (4, 1, 1))
                 self.assertEqual((await self.upload(http, self.b, pages=5)).status_code, 202)
         self.assertEqual(len(self.objects), 2)
+
+    async def test_refusals_are_free_up_to_a_daily_cap(self):
+        async def evidence(request, service, context, progress):
+            found = "sorted" in request.question
+            return ({"graph_context": [], "graph_metadata": {"timings": {}}}, [{"source_id": "source-1"}] if found else [],
+                    dict(level="high" if found else "insufficient", score=0, evidence_count=int(found), reason="offline"))
+
+        async def answer(**kwargs):
+            return SimpleNamespace(answer="Sorted.", provider_used="groq", failover_used=False, failover_reason=None)
+
+        with patch.object(settings, "personal_questions", 3), patch.object(settings, "personal_free_refusals", 2), \
+                patch("app.api.endpoints.query._select_evidence", side_effect=evidence), \
+                patch("app.api.endpoints.query.get_synthesis_service",
+                      return_value=SimpleNamespace(synthesize_with_metadata=answer)):
+            async with client() as http:
+                await self.upload(http, self.a)
+                await self.ready()
+
+                async def ask(question):
+                    response = await http.post("query", headers=self.a, json={"course_id": "Algorithms", "question": question})
+                    used = (await http.get("auth/usage", headers=self.a)).json()["used"]["questions"]
+                    return response.status_code, response.json().get("graph_metadata", {}).get("question_returned"), used
+
+                self.assertEqual(await ask("Is it sorted?"), (200, None, 1))
+                self.assertEqual(await ask("Summarize it"), (200, True, 1))
+                self.assertEqual(await ask("Summarize it"), (200, True, 1))
+                self.assertEqual(await ask("Summarize it"), (200, False, 2))
+                self.assertEqual(await ask("Summarize it"), (200, False, 3))
+                self.assertEqual((await ask("Summarize it"))[0], 429)
+
+    async def test_parallel_refusals_cannot_exceed_the_cap(self):
+        from app.services.workspaces import reserve, return_question, scope_session
+
+        async def refused():
+            async with self.sessions() as db:
+                scope_session(db, "w")
+                return await return_question(db, await reserve(db, "questions"))
+        with patch.object(settings, "personal_free_refusals", 2):
+            self.assertEqual(sorted(await asyncio.gather(*(refused() for _ in range(8)))), [False] * 6 + [True] * 2)
+
+    async def test_starters_survive_a_graph_outage(self):
+        from app.api.endpoints.query import get_retrieval_service
+        service = SimpleNamespace(starter_questions=AsyncMock(side_effect=[["What is Sorting?"], ConnectionError("down")]))
+        app.dependency_overrides[get_retrieval_service] = lambda: service
+        self.addCleanup(app.dependency_overrides.clear)
+        async with client() as http:
+            course = (await self.upload(http, self.a)).json()["course_id"]
+            path = f"courses/{course}/starters"
+            self.assertEqual((await http.get(path, headers=self.a)).json(), {"questions": []})  # Still processing.
+            await self.ready()
+            self.assertEqual((await http.get(path, headers=self.a)).json(), {"questions": ["What is Sorting?"]})
+            self.assertEqual(service.starter_questions.await_args.args[0].documents[0].status, "ready")
+            down = await http.get(path, headers=self.a)
+            self.assertEqual((down.status_code, down.json()), (200, {"questions": []}))
+            self.assertEqual((await http.get("auth/usage", headers=self.a)).json()["used"]["questions"], 0)
 
     async def test_owner_can_correct_a_page(self):
         async with client() as http:

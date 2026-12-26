@@ -1,13 +1,17 @@
 """HTTP sessions see only their courses. Worker sessions retain their existing job scope."""
+import logging
 from datetime import datetime, timezone
 
 from fastapi import HTTPException
-from sqlalchemy import event, func, or_, select
+from sqlalchemy import event, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import with_loader_criteria
 
 from app.core.config import settings
 from app.models.document_upload import Course, DocumentUpload, WorkspaceCourse, WorkspaceUsage
+
+
+logger = logging.getLogger(__name__)
 
 
 def owner(session):
@@ -90,7 +94,8 @@ async def reserve(session, kind, *, new_bytes=None, new_pages=0):
         "questions": (WorkspaceUsage.questions, settings.personal_questions),
         "uploads": (WorkspaceUsage.uploads, settings.personal_uploads),
     }[kind]
-    statement = insert(WorkspaceUsage).values(workspace=workspace, day=today(), **{kind: 1})
+    day = today()
+    statement = insert(WorkspaceUsage).values(workspace=workspace, day=day, **{kind: 1})
     statement = statement.on_conflict_do_update(
         index_elements=["workspace", "day"], set_={kind: column + 1}, where=column < cap,
     ).returning(column)
@@ -99,3 +104,30 @@ async def reserve(session, kind, *, new_bytes=None, new_pages=0):
     if kind == "questions":
         # Release the row lock before invoking any external providers.
         await session.commit()
+    return day
+
+
+async def return_question(session, day):
+    """Give back a question that was refused before any answer was generated.
+
+    Refusals still cost search and ranking, so only a few a day are free.
+    Returns whether it was given back, or None outside personal workspaces.
+    """
+    workspace = owner(session)
+    if not workspace or not day:
+        return None
+    try:
+        returned = await session.scalar(
+            update(WorkspaceUsage)
+            .where(WorkspaceUsage.workspace == workspace, WorkspaceUsage.day == day, WorkspaceUsage.questions > 0,
+                   WorkspaceUsage.returned < settings.personal_free_refusals)
+            .values(questions=WorkspaceUsage.questions - 1, returned=WorkspaceUsage.returned + 1)
+            .returning(WorkspaceUsage.returned)
+            .execution_options(synchronize_session=False))
+        await session.commit()
+        return returned is not None
+    except Exception:
+        # The refusal itself is still a valid answer; the question just stays counted.
+        logger.warning("A refused question could not be returned", exc_info=True)
+        await session.rollback()
+        return False

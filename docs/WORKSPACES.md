@@ -19,7 +19,8 @@ The startup schema adds `workspace_courses` and `workspace_usage`. Existing cour
 
 | Setting | Default | What counts |
 | --- | ---: | --- |
-| PERSONAL_QUESTIONS_PER_DAY | 10 | Each admitted query including comparisons, cache hits, refusals and downstream failures |
+| PERSONAL_QUESTIONS_PER_DAY | 10 | Each admitted query including comparisons, cache hits and downstream failures |
+| PERSONAL_FREE_REFUSALS_PER_DAY | 5 | Refusals given back because no answer was generated. Later refusals that day count |
 | PERSONAL_UPLOADS_PER_DAY | 2 | New PDFs, retries and published corrections. Duplicate returns and draft edits are free |
 | PERSONAL_DOCUMENTS | 5 | Stored PDF records until deletion completes |
 | PERSONAL_STORAGE_MB | 50 | Original PDF bytes in MiB |

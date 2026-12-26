@@ -162,7 +162,7 @@ class WorkspaceTests(unittest.IsolatedAsyncioTestCase):
                 return ({"graph_context": [{"id": context.document_ids[0]}], "graph_metadata": {"timings": {}}},
                         [], dict(level="insufficient", score=0, evidence_count=0, reason="offline"))
 
-            with patch.object(settings, "personal_questions", 1), patch(
+            with patch.object(settings, "personal_questions", 1), patch.object(settings, "personal_free_refusals", 0), patch(
                 "app.api.endpoints.query._select_evidence", side_effect=synthetic
             ) as select_evidence:
                 question = {"course_id": "Algorithms", "question": "Explain sorting"}
