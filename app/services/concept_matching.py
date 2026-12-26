@@ -65,6 +65,11 @@ def stems(text: str, acronyms: frozenset[str] = frozenset()) -> list[str]:
     return result
 
 
+def section_title(heading: str) -> str:
+    """A heading without its section number: "3.2.1 Routing" -> "Routing"."""
+    return re.sub(r"^(?:chapter|section|lecture|unit|module)?\s*\d+(?:\.\d+)*[.:)]?\s+(?=\S)", "", " ".join(heading.split()), flags=re.I)
+
+
 def is_generic_name(name: str) -> bool:
     """True for names such as "Learning Path" that describe a lesson, not a subject."""
     words = [word for word in re.findall(r"[a-z0-9]+", name.casefold()) if word not in _NAME_STOP]

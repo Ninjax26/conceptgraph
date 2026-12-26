@@ -2,9 +2,13 @@ import json
 from pathlib import Path
 import unittest
 
-from app.services.course_overview import STARTER, Topic, compose_overview, learning_order, overview_intent, quote_for, rank_topics
+from app.services.course_overview import STARTER, Topic, compose_overview, learning_order, overview_intent, quotes_for, rank_topics
 
 EVALUATION = Path(__file__).resolve().parents[1] / "evaluation"
+
+
+def quote_for(name, passage, **options):
+    return next(iter(quotes_for(name, passage, **options)), None)
 
 
 def chunk(key, text, page=1, heading="", upload="u"):
@@ -57,6 +61,12 @@ class QuoteTests(unittest.TestCase):
         self.assertEqual(quote_for("Rate Limits", chunk("c", "Rate Limits\nRate limits bound the number of requests.", heading="Rate Limits")),
                          "Rate limits bound the number of requests.")
 
+    def test_numbered_headings_and_broken_words(self):
+        self.assertEqual(quote_for("Self Routing", chunk("c", "Every position looks at all others.", heading="3.2.1 Self Routing")),
+                         "Every position looks at all others.")
+        self.assertEqual(quote_for("Encoder", chunk("c", "The encoder is a stack of lay- ers in order. The encoder maps symbols to vectors.")),
+                         "The encoder maps symbols to vectors.")
+
     def test_passing_mentions_and_ordering_notes_are_not_introductions(self):
         for text in ("HTTPS can encrypt a phishing website's traffic without trust.",
                      "Phishing is a prerequisite for the next lesson here.", "phishing is something without a capital."):
@@ -81,6 +91,24 @@ class OverviewTests(unittest.TestCase):
         topics = [Topic("a", "HTTP", "u", 1, chunk_ids=("1",)), Topic("b", "TLS", "u", 1, chunk_ids=("2",))]
         chunks = [chunk("1", "HTTP defines requests and responses.", upload="other"), chunk("2", "TLS protects data in transit.")]
         self.assertIsNone(compose_overview("summary", topics, chunks, ["u"], document_count=1, concept_count=2))
+
+    def test_short_document_may_quote_mentions(self):
+        """A one-page guide whose concepts are mostly objects of its sentences (seen in production)."""
+        text = ("The Lumen 4827 archive uses a violet tray for incoming maps. The archive team\nplaces each incoming map in the violet "
+                "tray before cataloguing it. After cataloguing, the team moves each map to a cedar shelf. The librarian\nchecks "
+                "the shelf at the end of each shift and records the number of maps in a ledger.")
+        topics = [Topic(name, name, "u", 1, chunk_ids=("1",)) for name in ("Violet Tray", "Cedar Shelf", "Ledger", "Unstated Thing")]
+        answer, sources = compose_overview("summary", topics, [chunk("1", text)], ["u"], document_count=1, concept_count=4)
+        self.assertEqual({source["metadata"]["concept"]: source["supporting_passage"] for source in sources}, {
+            "Violet Tray": "The Lumen 4827 archive uses a violet tray for incoming maps.",
+            "Cedar Shelf": "After cataloguing, the team moves each map to a cedar shelf.",
+            "Ledger": "The librarian checks the shelf at the end of each shift and records the number of maps in a ledger."})
+
+    def test_mentions_are_not_used_when_enough_topics_are_introduced(self):
+        text = "Alpha is one part here. Beta is another part here. Gamma is the last part. Later parts mention delta briefly."
+        topics = [Topic(name, name, "u", 1, chunk_ids=("1",)) for name in ("Alpha", "Beta", "Gamma", "Delta")]
+        answer, _ = compose_overview("summary", topics, [chunk("1", text)], ["u"], document_count=1, concept_count=4)
+        self.assertNotIn("Delta", answer)
 
     def test_every_document_is_represented_and_chains_stay_together(self):
         topics = [Topic(f"a{n}", f"Alpha {n}", "a", n, links=9, chunk_ids=("x",)) for n in range(6)]

@@ -14,13 +14,18 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from app.services.concept_matching import stems
+from app.services.concept_matching import section_title, stems
 from app.services.starter_questions import usable_name
 
 Intent = Literal["summary", "order"]
 STARTER = "What are the main topics in this course?"
 MAX_TOPICS = 8
 MIN_TOPICS = 2
+# Below this many introduced topics, sentences that only mention a concept also count.
+FEW_TOPICS = 3
+FAILED = "The overview couldn't be loaded just now. Try again in a minute, or ask about one topic."
+UNAVAILABLE = ("An overview needs at least two mapped concepts with a sentence to quote, and this course doesn't have them yet. "
+               "Ask about one topic instead.")
 QUOTE_LENGTHS = (20, 280)
 
 _POLITE = r"(?:(?:please|can you|could you|would you)\s+)*"
@@ -93,7 +98,7 @@ def rank_topics(topics: Iterable[Topic], document_ids: list[str], limit: int) ->
     ordered_ids = {key for topic in best.values() if topic.prerequisites for key in (topic.id, *topic.prerequisites)}
     by_document: dict[str, list[Topic]] = defaultdict(list)
     for topic in sorted(best.values(), key=lambda item: (
-            item.heading.casefold() != item.name.casefold(), item.id not in ordered_ids, -item.links, item.page, item.name.casefold())):
+            section_title(item.heading).casefold() != item.name.casefold(), item.id not in ordered_ids, -item.links, item.page, item.name.casefold())):
         by_document[topic.upload_id].append(topic)
     queues = [by_document[document] for document in document_ids if by_document.get(document)]
     ranked = []
@@ -126,6 +131,7 @@ def learning_order(topics: list[Topic], document_ids: list[str]) -> list[Topic]:
 _ORDER_NOTE = re.compile(r"\b(?:prerequisite|comes? (?:before|after)|start with|begin with|this (?:lesson|chapter|section|page|module))\b", re.I)
 
 
+_BROKEN = re.compile(r"[a-z]- [a-z]|[A-Za-z]{26,}")  # A word split across lines, or words run together.
 _NEGATION = re.compile(r"\b(?:not|cannot|never|no longer|isn't|doesn't|can't)\b", re.I)
 _DEFINES = ("is", "are", "means", "mean", "refers", "refer", "describes", "describe", "defines", "define")
 
@@ -140,31 +146,32 @@ def _starts_with(sentence: str, name: str) -> tuple[bool, str]:
     return matches, words[width].casefold() if matches else ""
 
 
-def quote_for(name: str, chunk: dict[str, Any]) -> str | None:
-    """The sentence in this passage that best introduces the concept, unchanged.
+def quotes_for(name: str, chunk: dict[str, Any], *, mentions: bool = False) -> list[str]:
+    """Sentences in this passage that introduce the concept, unchanged, best first.
 
     The concept must be the sentence's subject, or the sentence must open the
-    section the concept names. A passing mention would misdescribe the topic.
+    section the concept names. A passing mention can misdescribe a topic, so
+    ``mentions`` accepts one only for documents too short to introduce anything.
     """
     text = " ".join(str(chunk.get("text") or "").split())
     heading = " ".join(str((chunk.get("metadata") or {}).get("section_heading") or "").split())
     # A repeated title is followed by a new sentence; "HTTP defines ..." is not one.
     if heading and re.match(re.escape(heading) + r"[\s:.-]+[A-Z]", text):
         text = text[len(heading):].lstrip(" :.-")
-    best = None
+    found = []
+    phrase = f" {' '.join(stems(name))} "
     for index, match in enumerate(re.finditer(r"\S.*?[.!?](?=\s|$)", text)):
         sentence = match.group()
         if (not QUOTE_LENGTHS[0] <= len(sentence) <= QUOTE_LENGTHS[1] or not sentence[0].isalnum()
                 or sentence[0].islower() or _ORDER_NOTE.search(sentence)):
             continue
         subject, verb = _starts_with(sentence, name)
-        opens = index == 0 and stems(heading) == stems(name)
-        if not subject and not opens:
+        opens = index == 0 and bool(stems(name)) and stems(section_title(heading)) == stems(name)
+        if not subject and not opens and not (mentions and phrase.strip() and phrase in f" {' '.join(stems(sentence))} "):
             continue
-        score = (2 * (verb in _DEFINES) + 2 * subject + opens - 3 * bool(_NEGATION.search(sentence)), -index)
-        if best is None or score > best[0]:
-            best = (score, sentence)
-    return best[1] if best else None
+        score = (2 * (verb in _DEFINES) + 2 * subject + opens - 3 * bool(_NEGATION.search(sentence)) - 3 * bool(_BROKEN.search(sentence)), -index)
+        found.append((score, sentence))
+    return [sentence for _, sentence in sorted(found, key=lambda item: item[0], reverse=True)]
 
 
 def _literal(text: str) -> str:
@@ -178,19 +185,23 @@ def compose_overview(intent: Intent, ranked: list[Topic], chunks: list[dict[str,
     """Return the answer and its sources, or None when too little can be quoted."""
     by_id = {str(chunk["metadata"].get("chunk_id", "")): chunk for chunk in chunks}
     quoted: dict[str, tuple[dict[str, Any], str]] = {}
-    used = set()
-    for topic in ranked:
-        if len(quoted) == MAX_TOPICS:
-            break
-        for chunk_id in topic.chunk_ids:
-            chunk = by_id.get(chunk_id)
-            if chunk is None or str(chunk["metadata"].get("upload_id")) not in document_ids:
-                continue
-            quote = quote_for(topic.name, chunk)
-            if quote and quote not in used:
-                quoted[topic.id] = (chunk, quote)
-                used.add(quote)
-                break
+    used: set[str] = set()
+
+    def collect(mentions: bool) -> None:
+        for topic in ranked:
+            if len(quoted) == MAX_TOPICS:
+                return
+            passages = [by_id[key] for key in topic.chunk_ids if key in by_id
+                        and str(by_id[key]["metadata"].get("upload_id")) in document_ids]
+            choice = next(((chunk, quote) for chunk in passages for quote in quotes_for(topic.name, chunk, mentions=mentions)
+                           if quote not in used), None)
+            if topic.id not in quoted and choice:
+                quoted[topic.id] = choice
+                used.add(choice[1])
+
+    collect(mentions=False)
+    if len(quoted) < FEW_TOPICS:
+        collect(mentions=True)
     topics = learning_order([topic for topic in ranked if topic.id in quoted], document_ids)
     if len(topics) < MIN_TOPICS:
         return None

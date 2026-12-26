@@ -21,7 +21,7 @@ from app.services.citation_service import prepare_evidence
 from app.services.graph_evidence import (
     prerequisite_clause_refusal, score_graph_prerequisites, verified_prerequisite_evidence,
 )
-from app.services.course_overview import STARTER, overview_intent
+from app.services.course_overview import FAILED, STARTER, UNAVAILABLE, overview_intent
 from app.services.course_service import CourseNotFoundError, CourseNotReadyError, CourseService
 from app.services.workspaces import owner, reserve, return_question
 from app.core.database import get_postgres_session
@@ -252,21 +252,22 @@ async def _overview(intent, retrieval_service, course_context, db, progress, que
             retrieval_service.fetch_course_graph(course_context)), timeout=15)
     except Exception:
         logger.warning("The course overview is unavailable; answering normally", exc_info=True)
-        return None
+        return None, FAILED
     if built is None:
-        return None
+        return None, UNAVAILABLE
     answer, sources = built
     finished = time.perf_counter()
     metadata = json.loads(json.dumps(graph.metadata))
     metadata.update(filter_reason="course_overview", question_returned=True if owner(db) else None)
     metadata["timings"] = {"graph_ms": round((finished - started) * 1000, 2), "generation_ms": 0.0,
                            "query_processing_ms": round((finished - query_started) * 1000, 2)}
-    return QueryResponse(
+    response = QueryResponse(
         answer=answer, sources=sources, graph_context=graph.concepts, graph_metadata=metadata,
         confidence=AnswerConfidence(level="medium", score=0, evidence_count=len(sources),
                                     reason="Each topic is quoted word for word from the page it cites."),
         generation_metadata=GenerationMetadata(provider_used="course_overview"),
     )
+    return response, ""
 
 
 async def _answer(request, retrieval_service, db, progress, profile):
@@ -280,7 +281,7 @@ async def _answer(request, retrieval_service, db, progress, profile):
 
     intent = overview_intent(request.question, getattr(getattr(course_context, "course", None), "display_name", ""))
     if intent:
-        overview = await _overview(intent, retrieval_service, course_context, db, progress, query_started)
+        overview, overview_note = await _overview(intent, retrieval_service, course_context, db, progress, query_started)
         if overview is not None:
             return overview
 
@@ -302,6 +303,8 @@ async def _answer(request, retrieval_service, db, progress, profile):
     timings["course_resolution_ms"] = course_ms
     timings["generation_ms"] = 0.0
     if not sources:
+        if intent:
+            confidence = {**confidence, "reason": overview_note}
         # Nothing was generated, so a personal account gets the question back.
         returned = await return_question(db, charged_on)
         if returned is not None:

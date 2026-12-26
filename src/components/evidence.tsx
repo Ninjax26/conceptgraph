@@ -4,6 +4,7 @@ import remarkGfm from "remark-gfm";
 import { ArrowUpRight } from "lucide-react";
 
 import { linkCitations, parseCitationHref } from "@/lib/citations";
+import { formatMath } from "@/lib/math";
 import { cn } from "@/lib/utils";
 
 import { CitationMarker, pageLabel, type EvidenceSource } from "@/components/citation-marker";
@@ -19,7 +20,7 @@ export function AnswerBody({ answer, sources, activeIndex, onCitation }: {
   activeIndex?: number | null;
   onCitation?: (index: number) => void;
 }): JSX.Element {
-  const { markdown } = useMemo(() => linkCitations(answer, sources.length), [answer, sources.length]);
+  const { markdown } = useMemo(() => linkCitations(formatMath(answer), sources.length), [answer, sources.length]);
   const byIndex = useMemo(() => new Map(sources.map((source) => [source.index, source])), [sources]);
   return (
     <div className="answer-prose">

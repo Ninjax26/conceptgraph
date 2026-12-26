@@ -342,8 +342,10 @@ class ParserService:
                 ]
                 if not spans:
                     continue
+                # LaTeX and other justified PDFs store each space as its own span.
+                # Those carry no style, but dropping them would join the words.
                 text = ParserService._clean_text(
-                    "".join(str(span.get("text") or "") for span in spans)
+                    "".join(str(span.get("text") or "") for span in line.get("spans", []))
                 )
                 if not text:
                     continue
@@ -380,7 +382,25 @@ class ParserService:
                         page_height=float(page_height),
                     )
                 )
-        return lines
+        return ParserService._without_orphan_section_numbers(lines)
+
+    @staticmethod
+    def _without_orphan_section_numbers(lines: list[LayoutLine]) -> list[LayoutLine]:
+        """Drop "3.2.1" when it is set apart from the bold title on the same row.
+
+        The title alone becomes the heading. The number would otherwise end the
+        previous section's text or form a passage of its own.
+        """
+        def labels(line: LayoutLine) -> bool:
+            if not line.bold or not re.fullmatch(r"\d{1,2}(?:\.\d{1,2}){0,3}\.?", line.text):
+                return False
+            return any(
+                other is not line and other.bold and other.text[:1].isalpha()
+                and abs(other.font_size - line.font_size) < 0.5
+                and abs(other.bbox[1] - line.bbox[1]) < line.font_size / 2
+                and 0 <= other.bbox[0] - line.bbox[2] < 4 * line.font_size
+                for other in lines)
+        return [line for line in lines if not labels(line)]
 
     @staticmethod
     def _weighted_median(values: Sequence[tuple[float, int]]) -> float:

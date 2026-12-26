@@ -11,7 +11,7 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
-from app.services.concept_matching import is_generic_name
+from app.services.concept_matching import is_generic_name, section_title
 
 LIMIT = 3
 
@@ -46,7 +46,7 @@ def starter_questions(concepts: Iterable[StarterConcept], limit: int = LIMIT) ->
 
     # A concept that titles a section is one the document sets out to explain.
     ranked = sorted(known.values(), key=lambda item: (
-        item.heading.casefold() != item.name.casefold(), -item.links, len(item.name), item.name.casefold()))
+        section_title(item.heading).casefold() != item.name.casefold(), -item.links, len(item.name), item.name.casefold()))
     pairs = []
     for concept in ranked:
         for before in concept.prerequisites:
