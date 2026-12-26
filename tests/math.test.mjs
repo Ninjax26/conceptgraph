@@ -30,3 +30,9 @@ test("ordinary text, money, code and malformed input are left alone", () => {
   for (const text of ["It costs $5 to $10 and snake_case_name stays.", "**Bold** and *italic* [Source 1]", "`$a_1$` and ```\n\\frac{a}{b}\n```", "Path C:\\new\\folder"]) assert.equal(formatMath(text), text);
   assert.equal(typeof formatMath(String.raw`\frac{\frac{a}{ $x`), "string");
 });
+
+test("references quoted from a paper stay in the sentence", () => {
+  const quote = String.raw`embeddings \[9\], and \[12, 13\] or \[see a\_b\] [Source 2, p. 9]`;
+  assert.equal(formatMath(quote), quote);
+  assert.match(formatMath(String.raw`\[\alpha + 1\]`), /`α \+ 1`/);
+});

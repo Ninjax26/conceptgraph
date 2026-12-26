@@ -56,7 +56,9 @@ export function formatMath(markdown: string): string {
     const done: string[] = [];
     const keep = (value: string) => `\u0000${done.push(value) - 1}\u0000`;
     return part
-      .replace(/\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]/g, (_match, a?: string, b?: string) => `\n\n${keep(inline(a ?? b ?? ""))}\n\n`)
+      .replace(/\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]/g, (match, a?: string, b?: string) => (
+        // Quoted text escapes its own brackets: "\[9\]" is a reference, not a formula.
+        b !== undefined && !/\\[A-Za-z]|[\^_=]/.test(b.replace(/\\[^A-Za-z\s]/g, "")) ? match : `\n\n${keep(inline(a ?? b ?? ""))}\n\n`))
       .replace(/\\\((.+?)\\\)/g, (_match, value: string) => keep(inline(value)))
       // A dollar sign is usually money, so require formula characters.
       .replace(/\$(?!\s)([^$\n]+?)(?<!\s)\$(?!\d)/g, (match, value: string) => (/[\\^_=]|^[A-Za-z]$/.test(value) ? keep(inline(value)) : match))
