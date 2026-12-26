@@ -181,7 +181,7 @@ def _literal(text: str) -> str:
 
 
 def compose_overview(intent: Intent, ranked: list[Topic], chunks: list[dict[str, Any]], document_ids: list[str],
-                     *, document_count: int, concept_count: int) -> tuple[str, list[dict[str, Any]]] | None:
+                     *, document_count: int, concept_count: int, partial: bool = False) -> tuple[str, list[dict[str, Any]]] | None:
     """Return the answer and its sources, or None when too little can be quoted."""
     by_id = {str(chunk["metadata"].get("chunk_id", "")): chunk for chunk in chunks}
     quoted: dict[str, tuple[dict[str, Any], str]] = {}
@@ -231,6 +231,12 @@ def compose_overview(intent: Intent, ranked: list[Topic], chunks: list[dict[str,
 
     pdfs = "Your PDF covers" if document_count == 1 else f"Your {document_count} PDFs cover"
     listed = "in the order to learn them" if has_order else "in the order your PDFs present them"
+    if partial:
+        # Say so: two topics from one mapped corner are not what the course is about.
+        missing = "Only part of your PDF is mapped so far" if document_count == 1 else "Only part of your PDFs is mapped so far"
+        missing += ", so other topics are missing. Use Continue graph in the library to map more.\n\n"
+    else:
+        missing = ""
     if intent == "order":
         first = _literal(topics[0].name)
         later = [topic.name for topic in topics[1:] if topics[0].id in topic.prerequisites]
@@ -239,4 +245,4 @@ def compose_overview(intent: Intent, ranked: list[Topic], chunks: list[dict[str,
         opening = f"Start with **{first}** [Source 1].{reason} Here are the main topics, {listed}:"
     else:
         opening = f"{pdfs} {concept_count} mapped concepts. These are {len(topics)} main topics, {listed}:"
-    return opening + "\n\n" + "\n".join(lines), sources
+    return missing + opening + "\n\n" + "\n".join(lines), sources

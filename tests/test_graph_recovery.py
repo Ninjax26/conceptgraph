@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import httpx
 
+from app.core.processing import READER_VERSION
 from app.core.exceptions import GraphFailureReason, GraphStructureError, LLMProviderRateLimitError
 from app.core.processing import GraphStatus, assess_graph_status
 from app.schemas.extraction import ConceptNode, GraphExtractionResponse
@@ -239,7 +240,7 @@ class GraphRecoveryTests(unittest.TestCase):
 
     def test_version_four_completed_linking_disables_noop_retry(self):
         upload = SimpleNamespace(stage="READY", graph_status="GRAPH_PARTIAL", graph_node_count=2,
-            attempt_count=2, result_json={"graph_batches_failed": 0, "graph_batches_skipped": 0,
+            attempt_count=2, result_json={"reader_version": READER_VERSION, "graph_batches_failed": 0, "graph_batches_skipped": 0,
             "graph_relationship_pass_version": 4, "graph_global_linking_processed": True})
         self.assertFalse(UploadService.can_reprocess(upload))
         upload.result_json["graph_batches_failed"] = 1

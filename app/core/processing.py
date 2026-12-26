@@ -70,6 +70,9 @@ class FailureCategory(StrEnum):
 
 MAX_PROCESSING_ATTEMPTS = 3
 MAX_GRAPH_PROCESSING_ATTEMPTS = 8
+# Raise this when extracted text changes enough that stored PDFs should be read again.
+# 2: keeps the spaces in justified and LaTeX PDFs.
+READER_VERSION = 2
 
 
 def normalize_course_name(value: str) -> str:

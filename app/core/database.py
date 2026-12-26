@@ -129,6 +129,7 @@ async def initialize_database_schema() -> None:
         })
         await _add_missing_columns(conn, "workspace_usage", {
             "returned": "INTEGER NOT NULL DEFAULT 0",
+            "retries": "INTEGER NOT NULL DEFAULT 0",
         })
         await _add_missing_columns(conn, "processing_attempts", {
             "last_heartbeat_at": "TIMESTAMPTZ",

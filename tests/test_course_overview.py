@@ -109,6 +109,13 @@ class OverviewTests(unittest.TestCase):
         topics = [Topic(name, name, "u", 1, chunk_ids=("1",)) for name in ("Alpha", "Beta", "Gamma", "Delta")]
         answer, _ = compose_overview("summary", topics, [chunk("1", text)], ["u"], document_count=1, concept_count=4)
         self.assertNotIn("Delta", answer)
+        self.assertNotIn("mapped so far", answer)
+
+    def test_a_partial_map_says_topics_are_missing(self):
+        text = "Alpha is one part here. Beta is another part here. Gamma is the last part."
+        topics = [Topic(name, name, "u", 1, chunk_ids=("1",)) for name in ("Alpha", "Beta", "Gamma")]
+        answer, _ = compose_overview("summary", topics, [chunk("1", text)], ["u"], document_count=1, concept_count=3, partial=True)
+        self.assertTrue(answer.startswith("Only part of your PDF is mapped so far, so other topics are missing."))
 
     def test_every_document_is_represented_and_chains_stay_together(self):
         topics = [Topic(f"a{n}", f"Alpha {n}", "a", n, links=9, chunk_ids=("x",)) for n in range(6)]

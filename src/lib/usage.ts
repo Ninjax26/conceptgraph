@@ -1,6 +1,6 @@
 import type { Usage } from "@/components/SessionContext";
 
-export type Limit = keyof Usage["limits"];
+export type Limit = Exclude<keyof Usage["limits"], "retries">;
 
 export const refreshUsage = (): void => { window.dispatchEvent(new Event("conceptgraph:usage")); };
 

@@ -255,7 +255,8 @@ function DocumentRow({ job, open, onToggle, onPreview, onRetry, retryingUploadId
                 type="button"
                 className="btn-secondary btn-sm ml-1"
                 disabled={retryingUploadId === job.upload_id || graphAvailable === false}
-                title={graphAvailable === false ? "Restore the graph database before retrying graph processing" : undefined}
+                title={graphAvailable === false ? "Restore the graph database before retrying graph processing"
+                  : action === "Read again" ? "Reads your stored PDF with the improved reader. Uses a retry, not an upload." : "Uses a retry, not an upload."}
                 onClick={() => onRetry(job)}
               >
                 {retryingUploadId === job.upload_id ? <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />}

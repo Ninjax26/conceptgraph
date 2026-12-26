@@ -1,7 +1,8 @@
 import { createContext, useContext } from "react";
 
 type Counts = Record<"documents" | "courses" | "source_bytes" | "pages" | "questions" | "uploads" | "pending", number>;
-export type Usage = { used: Counts; limits: Counts };
+/** Retries are absent while an older API release is still running. */
+export type Usage = Record<"used" | "limits", Counts & { retries?: number }>;
 
 export interface ReviewerSession {
   /** Present only for a signed-in personal account. */

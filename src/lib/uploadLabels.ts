@@ -32,9 +32,20 @@ export function graphRecoveryExhausted(job: UploadStatusResponse): boolean {
     && result.graph_batches_succeeded >= result.graph_batches_total;
 }
 
-/** Retry / Build graph / Continue graph, using the existing eligibility rules. */
-export function retryAction(job: UploadStatusResponse): "Retry" | "Build graph" | "Continue graph" | null {
+/** Matches READER_VERSION in app/core/processing.py. */
+const READER_VERSION = 2;
+
+/** A ready PDF whose text was read before the reader last improved. */
+export function readByOldReader(job: UploadStatusResponse): boolean {
+  if (job.status !== "ready" || !job.result_json) return false;
+  const version = job.result_json.reader_version;
+  return (typeof version === "number" ? version : 1) < READER_VERSION;
+}
+
+/** Retry / Read again / Build graph / Continue graph, using the API's eligibility rules. */
+export function retryAction(job: UploadStatusResponse): "Retry" | "Read again" | "Build graph" | "Continue graph" | null {
   if (job.status === "failed" && job.retryable) return "Retry";
+  if (readByOldReader(job)) return job.attempt_count < 8 ? "Read again" : null;
   if (
     job.status === "ready" &&
     (job.graph_status === "READY_WITHOUT_GRAPH" || job.graph_status === "GRAPH_PARTIAL") &&

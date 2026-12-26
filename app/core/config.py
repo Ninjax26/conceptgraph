@@ -43,6 +43,8 @@ class Settings(BaseSettings):
     personal_questions: int = Field(default=10, ge=1, alias="PERSONAL_QUESTIONS_PER_DAY")
     personal_free_refusals: int = Field(default=5, ge=0, alias="PERSONAL_FREE_REFUSALS_PER_DAY")
     personal_uploads: int = Field(default=2, ge=1, alias="PERSONAL_UPLOADS_PER_DAY")
+    # Retries, "Continue graph", "Read again" and published page corrections.
+    personal_retries: int = Field(default=5, ge=1, alias="PERSONAL_RETRIES_PER_DAY")
     personal_courses: int = Field(default=3, ge=1, alias="PERSONAL_COURSES")
     personal_documents: int = Field(default=5, ge=1, alias="PERSONAL_DOCUMENTS")
     personal_storage_mb: int = Field(default=50, ge=1, alias="PERSONAL_STORAGE_MB")

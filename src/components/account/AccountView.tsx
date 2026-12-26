@@ -28,7 +28,8 @@ export function AccountView({ onLibrary }: { onLibrary: () => void }): JSX.Eleme
           <p className="mt-0.5 text-[13px] text-ink-muted">Resets at {resetTime()} your time.</p>
           <div className="mt-5 space-y-5">
             <UsageMeter label="Questions" used={used.questions} limit={limits.questions} note="Each retrieval mode you compare counts as one. The first few refusals each day are free." />
-            <UsageMeter label="Uploads" used={used.uploads} limit={limits.uploads} note="Retries and published page corrections count too." />
+            <UsageMeter label="Uploads" used={used.uploads} limit={limits.uploads} note="New PDFs only. Sending a PDF that is already in the course is free." />
+            {limits.retries ? <UsageMeter label="Retries" used={used.retries ?? 0} limit={limits.retries} note="Continue graph, Read again and published page corrections." /> : null}
           </div>
         </section>
         <section className="panel p-5" aria-labelledby="library-heading">

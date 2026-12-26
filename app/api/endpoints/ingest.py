@@ -98,7 +98,8 @@ async def upload_document(
             raise HTTPException(status_code=409, detail="This PDF is being removed. Wait for cleanup before uploading it again.")
         return _ingest_response(
             duplicate,
-            message="This PDF already exists in the course. The existing document was returned.",
+            message="This PDF is already in the course, so nothing was uploaded or counted."
+                    + (" To process it again, use its button in the library." if upload_service.can_reprocess(duplicate) else ""),
             duplicate=True,
         )
     reserved_chunks = resource_budget_service.chunk_reservation(page_count)

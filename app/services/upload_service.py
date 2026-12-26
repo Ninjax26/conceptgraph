@@ -9,6 +9,7 @@ from sqlalchemy import desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.processing import (
+    READER_VERSION,
     FailureCategory,
     GraphStatus,
     MAX_GRAPH_PROCESSING_ATTEMPTS,
@@ -43,6 +44,13 @@ class UploadService:
         return isinstance(result, dict) and result.get("deletion_requested") is True
 
     @staticmethod
+    def read_by_old_reader(record: DocumentUpload) -> bool:
+        """A ready PDF whose text was extracted before the reader last improved."""
+        result = getattr(record, "result_json", None)
+        return (record.stage == ProcessingStage.READY.value and isinstance(result, dict)
+                and result.get("reader_version", 1) < READER_VERSION)
+
+    @staticmethod
     def can_reprocess(record: DocumentUpload) -> bool:
         if UploadService.is_deleting(record):
             return False
@@ -57,6 +65,9 @@ class UploadService:
                 GraphStatus.READY_WITHOUT_GRAPH.value,
             }
         )
+        if UploadService.read_by_old_reader(record):
+            # The stored text itself is out of date, whatever state the graph is in.
+            return record.attempt_count < MAX_GRAPH_PROCESSING_ATTEMPTS
         if graph_rebuild:
             stored_result = getattr(record, "result_json", None)
             result = stored_result if isinstance(stored_result, dict) else {}
@@ -508,7 +519,7 @@ class UploadService:
                 await session.rollback()
                 raise GraphRetryNotDue(wait)
         from app.services.workspaces import reserve
-        await reserve(session, "uploads")
+        await reserve(session, "retries")
         record.task_id = task_id
         record.status = "active"
         record.stage = ProcessingStage.UPLOADED.value

@@ -15,6 +15,7 @@ from groq import BadRequestError, RateLimitError
 from starlette.responses import JSONResponse
 from starlette.datastructures import Headers
 
+from app.core.processing import READER_VERSION
 from app.api.endpoints import auth, ingest, public_demo, query
 from app.api.endpoints.query import QueryRequest
 from app.core.config import Settings, settings
@@ -2992,6 +2993,7 @@ class RetryEndpointTests(unittest.TestCase):
             attempt_count=2,
             graph_node_count=13,
             result_json={
+                "reader_version": READER_VERSION,
                 "graph_batches_skipped": 0,
                 "graph_batches_failed": 0,
                 "graph_global_linking_succeeded": True,
@@ -2999,6 +3001,15 @@ class RetryEndpointTests(unittest.TestCase):
             },
         )
 
+        self.assertFalse(UploadService.can_reprocess(record))
+
+    def test_a_pdf_read_by_an_older_reader_can_be_read_again(self):
+        record = SimpleNamespace(stage=ProcessingStage.READY.value, graph_status=GraphStatus.GRAPH_READY.value,
+                                 retryable=False, attempt_count=1, graph_node_count=13, result_json={"chunks_indexed": 3})
+        self.assertTrue(UploadService.can_reprocess(record))
+        record.attempt_count = 8
+        self.assertFalse(UploadService.can_reprocess(record))
+        record.attempt_count, record.result_json = 1, {"reader_version": READER_VERSION}
         self.assertFalse(UploadService.can_reprocess(record))
 
     def test_full_queue_defers_retry_without_marking_it_failed(self):

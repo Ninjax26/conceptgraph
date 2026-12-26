@@ -285,5 +285,7 @@ class WorkspaceUsage(Base):
     day: Mapped[str] = mapped_column(String(10), primary_key=True)
     questions: Mapped[int] = mapped_column(Integer, default=0)
     uploads: Mapped[int] = mapped_column(Integer, default=0)
+    # Reprocessing a stored PDF; never counted as an upload.
+    retries: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # Questions given back today because nothing was generated.
     returned: Mapped[int] = mapped_column(Integer, default=0, server_default="0")

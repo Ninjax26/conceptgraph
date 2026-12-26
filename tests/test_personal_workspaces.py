@@ -179,6 +179,22 @@ class WorkspaceTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual((await upload(a, "Another")).status_code, 429)
             with patch.object(settings, "personal_uploads", 1):
                 self.assertEqual((await upload(a, "Another")).status_code, 429)
+                # Reprocessing a stored PDF still works with no uploads left, and has its own limit.
+                async def read_by_old_reader():
+                    async with self.sessions() as db:
+                        record = await db.get(DocumentUpload, first["upload_id"])
+                        record.stage, record.status, record.result_json = ProcessingStage.READY.value, "ready", {"chunks_indexed": 1}
+                        await db.commit()
+                await read_by_old_reader()
+                self.assertIn("nothing was uploaded or counted", (await upload(a)).json()["message"])
+                with patch.object(ingest.storage_service, "exists", objects.__contains__), patch.object(settings, "personal_retries", 1):
+                    again = await client.post(path + "/retry", headers=a)
+                    self.assertEqual(again.status_code, 200, again.text)
+                    used = (await client.get("auth/usage", headers=a)).json()["used"]
+                    self.assertEqual((used["uploads"], used["retries"], used["documents"]), (1, 1, 1))
+                    await read_by_old_reader()
+                    self.assertIn("(1 retries)", (await client.post(path + "/retry", headers=a)).json()["detail"])
+                await read_by_old_reader()
             self.assertEqual(len(objects), 2)
             with patch.object(ingest.storage_service, "delete", objects.pop), patch.object(
                 ingest.document_processing_service.ingestion_service, "cleanup_upload", AsyncMock()

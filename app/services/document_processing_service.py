@@ -15,7 +15,7 @@ from app.core.config import Settings, settings
 from app.core.exceptions import GraphStructureError
 from app.core.blocking import run_async_safely, run_blocking_safely
 from app.core.database import AsyncSessionLocal
-from app.core.processing import ProcessingStage, classify_failure
+from app.core.processing import READER_VERSION, ProcessingStage, classify_failure
 from app.models.document_upload import DocumentUpload
 from app.schemas.extraction import GraphExtractionResponse
 from app.services.ingestion_service import GraphSectionBatch, IngestionService
@@ -275,6 +275,7 @@ class DocumentProcessingService:
             graph_metadata = graph_result_metadata(graph)
             graph_status = graph_metadata["graph_status"]
             result: dict[str, Any] = {
+                "reader_version": READER_VERSION,
                 "chunks_indexed": vector_count,
                 "chunks_total": len(chunks),
                 **graph_metadata,

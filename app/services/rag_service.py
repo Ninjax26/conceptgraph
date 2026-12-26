@@ -473,7 +473,8 @@ class RetrievalService:
 
         ranked, chunks, concept_count = await self._cached_graph_read("overview", version, fetch)
         return compose_overview(intent, ranked, chunks, document_ids,
-                                document_count=len(document_ids), concept_count=concept_count)
+                                document_count=len(document_ids), concept_count=concept_count,
+                                partial=getattr(context, "graph_status", None) == "GRAPH_PARTIAL")
 
     async def fetch_course_graph(
         self,

@@ -47,7 +47,7 @@ def today():
 
 
 def limits():
-    return dict(questions=settings.personal_questions, uploads=settings.personal_uploads,
+    return dict(questions=settings.personal_questions, uploads=settings.personal_uploads, retries=settings.personal_retries,
                 documents=settings.personal_documents, courses=settings.personal_courses,
                 source_bytes=settings.personal_storage_mb * 1024**2, pages=settings.personal_pages, pending=1)
 
@@ -65,6 +65,7 @@ async def usage(session):
     courses = await session.scalar(select(func.count(Course.id)))
     return {
         "used": dict(questions=row.questions if row else 0, uploads=row.uploads if row else 0,
+                     retries=row.retries if row else 0,
                      documents=documents, courses=courses, source_bytes=size, pages=pages, pending=pending),
         "limits": limits(),
     }
@@ -74,7 +75,7 @@ async def reserve(session, kind, *, new_bytes=None, new_pages=0):
     workspace = owner(session)
     if not workspace:
         return
-    if kind == "uploads":
+    if kind in {"uploads", "retries"}:
         # Caller holds the same transaction-scoped admission lock as global accounting.
         stats = await usage(session)
         used, allowed = stats["used"], stats["limits"]
@@ -93,6 +94,7 @@ async def reserve(session, kind, *, new_bytes=None, new_pages=0):
     column, cap = {
         "questions": (WorkspaceUsage.questions, settings.personal_questions),
         "uploads": (WorkspaceUsage.uploads, settings.personal_uploads),
+        "retries": (WorkspaceUsage.retries, settings.personal_retries),
     }[kind]
     day = today()
     statement = insert(WorkspaceUsage).values(workspace=workspace, day=day, **{kind: 1})
