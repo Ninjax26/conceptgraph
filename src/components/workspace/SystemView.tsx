@@ -26,7 +26,7 @@ export function SystemView({ readiness, readinessError, providers, onRefresh }: 
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[26px] font-semibold tracking-[-0.02em]">System details</h1>
-          <p className="mt-1 text-sm text-ink-secondary">Service readiness and AI provider routing for the shared API process. No prompts, documents or keys are shown.</p>
+          <p className="mt-1 text-sm text-ink-secondary">Whether search, the concept graph and document processing are available right now.</p>
         </div>
         <button type="button" className="btn-secondary btn-sm" onClick={onRefresh}><RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> Refresh</button>
       </header>
@@ -69,14 +69,14 @@ export function SystemView({ readiness, readinessError, providers, onRefresh }: 
                     <span className="font-medium capitalize">{provider.name}</span>
                     {!provider.configured ? <StatusBadge tone="neutral">Not configured</StatusBadge>
                       : provider.available ? <StatusBadge tone="success" icon={CheckCircle2}>{provider.last_outcome === "success" ? "Last call passed" : "Configured"}</StatusBadge>
-                        : <StatusBadge tone="warning">Cooling down {provider.cooldown_seconds}s</StatusBadge>}
+                        : <StatusBadge tone="warning">Cooling down{provider.cooldown_seconds ? ` ${provider.cooldown_seconds}s` : ""}</StatusBadge>}
                   </div>
                   {provider.last_failure_category ? <p className="mt-2 text-meta text-ink-muted">Last failure: {provider.last_failure_category.replace(/_/g, " ")}</p> : null}
                 </li>
               ))}
             </ul>
 
-            <div className="panel mt-4 overflow-hidden">
+            {providers.metrics ? <div className="panel mt-4 overflow-hidden">
               <div className="flex items-center gap-2 border-b border-line px-4 py-2.5">
                 <Activity className="h-4 w-4 text-ink-muted" aria-hidden="true" />
                 <h3 className="text-[13px] font-semibold">This API process</h3>
@@ -114,7 +114,7 @@ export function SystemView({ readiness, readinessError, providers, onRefresh }: 
                 </table>
               ) : null}
               <p className="border-t border-line px-4 py-2.5 text-meta text-ink-muted">{providers.metrics.accuracy_note || "In-memory measurements for the current API process; token values are estimates."}</p>
-            </div>
+            </div> : null}
 
             {providers.shared_budget?.enabled ? (
               <div className="panel mt-4 p-4 text-sm">

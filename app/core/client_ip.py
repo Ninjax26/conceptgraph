@@ -44,7 +44,10 @@ def client_ip(request: HTTPConnection, header: str | None = None) -> str:
                 return str(address)
             if address.scope_id is None:
                 _log_edge_header(True)
-                return str(address.ipv4_mapped or address)
+                if address.ipv4_mapped:
+                    return str(address.ipv4_mapped)
+                # One subscriber controls a whole /64, so count it as one client.
+                return str(ipaddress.ip_network((address, 64), strict=False))
     if configured:
         _log_edge_header(False)
     if request.client and request.client.host:

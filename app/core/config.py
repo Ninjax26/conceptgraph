@@ -45,6 +45,8 @@ class Settings(BaseSettings):
     personal_courses: int = Field(default=3, ge=1, alias="PERSONAL_COURSES")
     personal_documents: int = Field(default=5, ge=1, alias="PERSONAL_DOCUMENTS")
     personal_storage_mb: int = Field(default=50, ge=1, alias="PERSONAL_STORAGE_MB")
+    # Without this, four accounts can fill the installation's page budget for everyone.
+    personal_pages: int = Field(default=500, ge=1, alias="PERSONAL_PAGES")
     demo_access_token: SecretStr | None = Field(default=None, alias="DEMO_ACCESS_TOKEN")
     auth_cookie_name: str = Field(default="conceptgraph_access", alias="AUTH_COOKIE_NAME")
     auth_cookie_secure: bool = Field(default=False, alias="AUTH_COOKIE_SECURE")

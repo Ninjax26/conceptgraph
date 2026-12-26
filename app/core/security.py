@@ -11,7 +11,7 @@ from starlette.types import ASGIApp
 from app.core.identity import verified_workspace
 from app.core.client_ip import client_ip
 from app.core.config import settings
-from app.services.security_service import demo_access_service, rate_limit_service
+from app.services.security_service import demo_access_service, rate_limit_service, workspace_rate_limit_service
 
 PUBLIC_PATHS = {"/api/v1/health", "/api/v1/ready"}
 PUBLIC_PREFIXES = ("/api/v1/public/",)
@@ -46,6 +46,18 @@ class DemoProtectionMiddleware(BaseHTTPMiddleware):
         else:
             credential = _request_credential(request)
         if credential is None:
+            if settings.supabase_url and request.headers.get("Authorization"):
+                # Checking a signature costs CPU, so bound rejected attempts per client.
+                attempts = await rate_limit_service.check(
+                    f"rejected:{demo_access_service.fingerprint(client_ip(request))}",
+                    settings.rate_limit_public_per_minute,
+                )
+                if not attempts.allowed:
+                    return JSONResponse(
+                        status_code=429,
+                        content={"detail": "Request limit reached. Please try again shortly."},
+                        headers={"Retry-After": str(attempts.retry_after)},
+                    )
             return JSONResponse(
                 status_code=401,
                 content={"detail": "Authentication is required."},
@@ -69,14 +81,15 @@ class DemoProtectionMiddleware(BaseHTTPMiddleware):
             else settings.rate_limit_requests_per_minute
         )
         rate_scope = "expensive" if _is_expensive(request) else "standard"
-        # Reviewers share one access code, so key the budget on the client
-        # rather than the credential; otherwise one reviewer exhausts it for all.
+        # An account keeps one budget across addresses, and people behind one
+        # address (a campus, an office) do not spend each other's. Reviewers share
+        # one access code, so legacy mode keys on the client instead.
         # Provider quota is protected separately by the shared provider budget.
-        fingerprint = demo_access_service.fingerprint(client_ip(request))
-        result = await rate_limit_service.check(
-            f"{rate_scope}:{fingerprint}",
-            rate_limit,
-        )
+        if settings.supabase_url:
+            result = await workspace_rate_limit_service.check(f"{rate_scope}:{credential}", rate_limit)
+        else:
+            fingerprint = demo_access_service.fingerprint(client_ip(request))
+            result = await rate_limit_service.check(f"{rate_scope}:{fingerprint}", rate_limit)
 
         rate_headers = {
             "X-RateLimit-Limit": str(result.limit),

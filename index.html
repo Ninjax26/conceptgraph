@@ -14,16 +14,7 @@
     <meta property="og:image" content="https://conceptgraph-frontend.onrender.com/dashboard-preview.webp" />
     <meta name="twitter:card" content="summary_large_image" />
     <title>ConceptGraph | Understand the connections. Verify the answers.</title>
-    <script>
-      // Apply the stored or system theme before first paint to avoid a flash.
-      (function () {
-        try {
-          var stored = localStorage.getItem("conceptgraph-theme");
-          var dark = stored ? stored === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
-          document.documentElement.classList.toggle("dark", dark);
-        } catch (error) { /* storage unavailable: keep light */ }
-      })();
-    </script>
+    <script src="/theme.js"></script>
   </head>
   <body>
     <div id="root"></div>

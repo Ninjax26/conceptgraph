@@ -123,3 +123,6 @@ class RateLimitService:
 
 demo_access_service = DemoAccessService()
 rate_limit_service = RateLimitService()
+# Separate table: anonymous traffic can fill the one above, which then refuses
+# new keys. That must not lock out people who are signed in.
+workspace_rate_limit_service = RateLimitService()

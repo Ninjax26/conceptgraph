@@ -39,9 +39,12 @@ class ClientIpTests(unittest.TestCase):
         request = _request({"CF-Connecting-IP": "203.0.113.9"})
         self.assertEqual(client_ip(request, header="CF-Connecting-IP"), "203.0.113.9")
 
-    def test_normalizes_ipv6(self):
-        request = _request({"CF-Connecting-IP": "2001:DB8:0:0::1"})
-        self.assertEqual(client_ip(request, header="CF-Connecting-IP"), "2001:db8::1")
+    def test_ipv6_subscriber_is_one_client(self):
+        for address in ("2001:DB8:0:0::1", "2001:db8::ffff:1"):
+            request = _request({"CF-Connecting-IP": address})
+            self.assertEqual(client_ip(request, header="CF-Connecting-IP"), "2001:db8::/64")
+        other = _request({"CF-Connecting-IP": "2001:db8:0:1::1"})
+        self.assertEqual(client_ip(other, header="CF-Connecting-IP"), "2001:db8:0:1::/64")
 
     def test_invalid_or_missing_header_falls_back_to_peer(self):
         for value in ("not-an-ip", "203.0.113.9, 198.51.100.2", ""):

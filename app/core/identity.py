@@ -11,7 +11,10 @@ from app.core.config import settings
 
 
 class SigningKeys:
+    STALE_SECONDS = 3600
+
     def __init__(self):
+        self.fetched = 0
         self.lock = asyncio.Lock()
         self.expires = 0
         self.keys = {}
@@ -20,13 +23,22 @@ class SigningKeys:
         # Unknown key IDs cannot trigger an unbounded number of outbound requests.
         async with self.lock:
             if time.monotonic() >= self.expires:
-                self.keys = {}
                 self.expires = time.monotonic() + 5
-                async with httpx.AsyncClient(timeout=5) as client:
-                    response = await client.get(issuer + "/.well-known/jwks.json")
-                    response.raise_for_status()
-                    self.keys = {key["kid"]: key for key in response.json()["keys"]}
-                self.expires = time.monotonic() + 300
+                try:
+                    async with httpx.AsyncClient(timeout=5) as client:
+                        response = await client.get(issuer + "/.well-known/jwks.json")
+                        response.raise_for_status()
+                        self.keys = {key["kid"]: key for key in response.json()["keys"]}
+                    self.fetched = time.monotonic()
+                    self.expires = self.fetched + 300
+                except (httpx.HTTPError, ValueError, KeyError, TypeError):
+                    # Keep the last known keys through a short outage. After that,
+                    # say the service is unavailable rather than call valid
+                    # tokens invalid, which would sign people out.
+                    if time.monotonic() - self.fetched > self.STALE_SECONDS:
+                        self.keys = {}
+            if not self.keys:
+                raise httpx.TransportError("Signing keys are unavailable.")
             return self.keys[kid]
 
 

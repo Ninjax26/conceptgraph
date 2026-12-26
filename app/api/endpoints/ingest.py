@@ -109,7 +109,7 @@ async def upload_document(
         await db.rollback()
         raise HTTPException(status_code=429, detail=str(exc)) from exc
 
-    await reserve(db, "uploads", new_bytes=len(content))
+    await reserve(db, "uploads", new_bytes=len(content), new_pages=page_count)
     upload_id = str(uuid4())
     task_id = str(uuid4())
     storage_key = StorageService.object_key(course.id, content_hash)

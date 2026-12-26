@@ -23,9 +23,10 @@ The startup schema adds `workspace_courses` and `workspace_usage`. Existing cour
 | PERSONAL_UPLOADS_PER_DAY | 2 | New PDFs, retries and published corrections. Duplicate returns and draft edits are free |
 | PERSONAL_DOCUMENTS | 5 | Stored PDF records until deletion completes |
 | PERSONAL_STORAGE_MB | 50 | Original PDF bytes in MiB |
+| PERSONAL_PAGES | 500 | Pages across stored PDFs. Keeps a few accounts from filling the shared index |
 | PERSONAL_COURSES | 3 | Courses with stored documents |
 
-One active PDF job is allowed per account. Daily counters reset at midnight UTC. Deleting a PDF frees storage without refunding daily usage. Existing global storage, queue and provider caps still apply. The account totals are available at `GET /api/v1/auth/usage` with a verified bearer token.
+One active PDF job is allowed per account. Daily counters reset at midnight UTC. Deleting a PDF frees storage without refunding daily usage. Existing global storage, queue and provider caps still apply. Per-minute request limits follow the account. Anonymous and rejected requests are counted per client address. The account totals are available at `GET /api/v1/auth/usage` with a verified bearer token.
 
 ## Verification and rollback
 

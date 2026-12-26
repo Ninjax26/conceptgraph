@@ -112,7 +112,7 @@ export interface ProviderStatusResponse {
     requests_per_minute: number;
     requests_per_day: number;
     usage: Array<{ provider: string; minute_requests: number; day_requests: number }>;
-    note: string;
+    note?: string;
   };
   primary: string;
   fallback_order: string[];
@@ -120,12 +120,13 @@ export interface ProviderStatusResponse {
     name: string;
     configured: boolean;
     available: boolean;
-    cooldown_seconds: number;
-    last_outcome: "success" | "failure" | null;
-    last_failure_category: string | null;
-    last_checked_at: string | null;
+    cooldown_seconds?: number;
+    last_outcome?: "success" | "failure" | null;
+    last_failure_category?: string | null;
+    last_checked_at?: string | null;
   }>;
-  metrics: {
+  /** Installation-wide activity; omitted for personal accounts. */
+  metrics?: {
     scope: "current_api_process";
     started_at: string;
     generated_at: string;

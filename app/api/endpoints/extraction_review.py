@@ -29,6 +29,11 @@ def reviewed_chunks(text, page, course_id, upload_id, name):
                                        course_id, upload_id, name, max_chunks=settings.max_chunks_per_document)
 
 
+def _can_save():
+    """Corrections need an identified caller: a personal account or the legacy access code."""
+    return bool(settings.supabase_url) or demo_access_service.enabled
+
+
 class PageEdit(BaseModel):
     source_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     task_id: str = Field(min_length=1, max_length=64)
@@ -65,13 +70,13 @@ async def review_page(upload_id: str, page_number: int = Path(ge=1), db: AsyncSe
             "reviewed_chunks": [{"id": chunk.id, "text": chunk.text} for chunk in chunks],
             "revision": row.revision if row else 0, "corrected_text": row.corrected_text if row else None,
             "task_id": record.task_id, "can_correct": record.stage in uploads.DELETABLE_STAGES
-            and demo_access_service.enabled and record.content_hash == data["source_sha256"]}
+            and _can_save() and record.content_hash == data["source_sha256"]}
 
 
 @router.post("/{upload_id}/extraction/{page_number}", status_code=202)
 async def correct_page(upload_id: str, edit: PageEdit, page_number: int = Path(ge=1),
                        db: AsyncSession = Depends(get_postgres_session)):
-    if not demo_access_service.enabled:
+    if not _can_save():
         raise HTTPException(403, "Configure reviewer authentication to save corrections.")
     corrected = edit.text.strip()
     if not corrected or "\x00" in corrected:

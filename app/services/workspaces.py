@@ -47,21 +47,23 @@ async def usage(session):
     if not workspace:
         raise HTTPException(403, "Sign in to see your usage.")
     row = await session.get(WorkspaceUsage, (workspace, today()))
-    documents, size, pending = (await session.execute(select(
+    documents, size, pages, pending = (await session.execute(select(
         func.count(DocumentUpload.upload_id), func.coalesce(func.sum(DocumentUpload.source_bytes), 0),
+        func.coalesce(func.sum(DocumentUpload.page_count), 0),
         func.count(DocumentUpload.upload_id).filter(DocumentUpload.status == "active"),
     ))).one()
     courses = await session.scalar(select(func.count(Course.id)))
     return {
         "used": dict(questions=row.questions if row else 0, uploads=row.uploads if row else 0,
-                     documents=documents, courses=courses, source_bytes=size, pending=pending),
+                     documents=documents, courses=courses, source_bytes=size, pages=pages, pending=pending),
         "limits": dict(questions=settings.personal_questions, uploads=settings.personal_uploads,
                        documents=settings.personal_documents, courses=settings.personal_courses,
-                       source_bytes=settings.personal_storage_mb * 1024**2, pending=1),
+                       source_bytes=settings.personal_storage_mb * 1024**2,
+                       pages=settings.personal_pages, pending=1),
     }
 
 
-async def reserve(session, kind, *, new_bytes=None):
+async def reserve(session, kind, *, new_bytes=None, new_pages=0):
     workspace = owner(session)
     if not workspace:
         return
@@ -77,6 +79,10 @@ async def reserve(session, kind, *, new_bytes=None):
                 raise HTTPException(429, "Your course or PDF limit is reached. Remove a PDF first.")
             if used["source_bytes"] + new_bytes > limits["source_bytes"]:
                 raise HTTPException(429, "Your workspace storage is full.")
+            if used["pages"] + new_pages > limits["pages"]:
+                left = max(0, limits["pages"] - used["pages"])
+                raise HTTPException(429, f"This PDF has {new_pages} pages and your workspace has room for {left}. "
+                                         "Remove a PDF or upload a shorter one.")
     column, cap = {
         "questions": (WorkspaceUsage.questions, settings.personal_questions),
         "uploads": (WorkspaceUsage.uploads, settings.personal_uploads),

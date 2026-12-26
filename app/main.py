@@ -16,12 +16,13 @@ from app.api.endpoints.query import get_rerank_service, router as query_router
 from app.api.endpoints.public_demo import router as public_demo_router
 from app.core.database import close_database_connections, initialize_database_schema
 from app.core.database import neo4j_driver, postgres_engine, qdrant_client
+from app.core.body_limit import BodyLimitMiddleware
 from app.core.config import settings
 from app.core.processing_coordinator import processing_coordinator
 from app.core.probe_cache import SingleFlightCache
 from app.core.security import DemoProtectionMiddleware, enforce_public_limit
 from app.services.evidence_cache import evidence_cache
-from app.services.security_service import rate_limit_service
+from app.services.security_service import rate_limit_service, workspace_rate_limit_service
 from app.services.document_processing_service import document_processing_service
 from app.services.demo_retention_service import demo_retention_service
 from app.services.storage_service import storage_service
@@ -53,12 +54,14 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         await demo_retention_service.stop()
         await processing_coordinator.stop()
         await rate_limit_service.close()
+        await workspace_rate_limit_service.close()
         await close_database_connections()
 
 
 app = FastAPI(title="ConceptGraph", lifespan=lifespan)
 
 app.add_middleware(DemoProtectionMiddleware)
+app.add_middleware(BodyLimitMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=([
@@ -124,6 +127,14 @@ async def provider_status() -> dict:
             **runtime,
         })
     fallback_order = ["gemini"] if configured["gemini"] else (["cerebras"] if configured["cerebras"] else [])
+    if settings.supabase_url:
+        # Anyone can sign up, and traffic, failures and remaining budget describe
+        # every account. Personal workspaces see availability only.
+        return {
+            "primary": settings.llm_provider.lower(),
+            "fallback_order": fallback_order,
+            "providers": [{key: provider[key] for key in ("name", "configured", "available")} for provider in providers],
+        }
     from app.services.shared_provider_service import shared_provider_status
     try:
         shared_budget = await shared_provider_status()
