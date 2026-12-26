@@ -6,6 +6,7 @@ import {
 
 import { AccountView } from "../components/account/AccountView";
 import { Avatar, UsageMeter } from "../components/account/UsageMeter";
+import { CitationThread } from "../components/table/CitationThread";
 import { SourceList, type EvidenceSource } from "../components/evidence";
 import PdfPreviewModal from "../components/PdfPreviewModal";
 import RevisionComparison from "../components/RevisionComparison";
@@ -92,6 +93,8 @@ export default function Dashboard(): JSX.Element {
   const [readiness, setReadiness] = useState<ReadinessStatus | null>(null);
   const [readinessError, setReadinessError] = useState(false);
   const [activeCitation, setActiveCitation] = useState<number | null>(null);
+  const [hoverCitation, setHoverCitation] = useState<number | null>(null);
+  const askStage = useRef<HTMLDivElement>(null);
   const [rightTab, setRightTab] = useState<"map" | "sources">("map");
   const [narrowTab, setNarrowTab] = useState<"answer" | "map" | "sources">("answer");
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -397,7 +400,7 @@ export default function Dashboard(): JSX.Element {
       setResponse(result);
       setAnsweredQuestion(submittedQuestion);
       setAnsweredMode(mode);
-      setRightTab(result.graph_context.length ? "map" : "sources");
+      setRightTab(result.sources.length ? "sources" : "map");
       void getProviderStatus().then(setProviderStatus).catch(() => undefined);
     } catch (requestError) {
       if (version !== requestVersion.current) return;
@@ -476,7 +479,7 @@ export default function Dashboard(): JSX.Element {
     <div className="scroll-pane h-full p-4">
       <SourceList
         sources={evidenceSources}
-        activeIndex={activeCitation}
+        activeIndex={hoverCitation ?? activeCitation}
         onFocus={(index) => setActiveCitation(index)}
         idPrefix="live"
         empty={<EmptyState icon={FileText} title={response ? "No passages passed the evidence check" : "Sources appear here"} detail={response ? "Nothing was cited. See the answer panel for the reason." : "Ask a question; each cited passage is listed with its page."} />}
@@ -597,7 +600,8 @@ export default function Dashboard(): JSX.Element {
   );
 
   const askView = split ? (
-    <div className="grid h-full min-h-0 grid-cols-[minmax(440px,1.15fr)_minmax(340px,0.85fr)]">
+    <div ref={askStage} className={cn("relative grid h-full min-h-0 grid-cols-[minmax(440px,1.15fr)_minmax(340px,0.85fr)]", rightTab === "sources" && "threads-on")}>
+      <CitationThread stage={askStage} enabled={rightTab === "sources" && Boolean(response?.sources.length)} onHover={setHoverCitation} />
       <section className="flex min-h-0 flex-col" aria-label="Question and answer">
         {answerScroll}
         {composer}
@@ -822,11 +826,11 @@ export default function Dashboard(): JSX.Element {
       </Dialog>
 
       {desktop ? (
-        <aside className={cn("shrink-0 border-r border-line bg-canvas transition-[width] duration-200 ease-out", rail ? "w-16" : "w-[232px]")}>{sidebar}</aside>
+        <aside className={cn("lapis-side shrink-0 transition-[width] duration-200 ease-out", rail ? "w-16" : "w-[232px]")}>{sidebar}</aside>
       ) : drawerOpen ? (
         <div className="fixed inset-0 z-[70]" role="dialog" aria-modal="true" aria-label="Workspace navigation">
           <button type="button" aria-label="Close navigation" className="absolute inset-0 bg-[rgb(12_12_14/0.45)]" onClick={() => setDrawerOpen(false)} />
-          <aside className="rise-in absolute inset-y-0 left-0 w-[min(84vw,300px)] border-r border-line bg-canvas shadow-overlay">
+          <aside className="lapis-side rise-in absolute inset-y-0 left-0 w-[min(84vw,300px)] shadow-overlay">
             <div className="flex items-center justify-between px-4 pt-3">
               <p className="text-[13px] font-semibold">Workspace</p>
               <button type="button" className="icon-btn" aria-label="Close navigation" onClick={() => setDrawerOpen(false)} autoFocus><X className="h-4 w-4" aria-hidden="true" /></button>
@@ -891,7 +895,7 @@ export default function Dashboard(): JSX.Element {
           {view === "revisions" ? (
             <div className="scroll-pane h-full">
               <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 lg:py-8">
-                <h1 className="text-[26px] font-semibold tracking-[-0.02em]">Revisions</h1>
+                <h1 className="font-serif text-[clamp(34px,3.6vw,48px)] font-medium leading-[1.05] tracking-[-0.022em]">Revisions</h1>
                 <p className="mt-1 max-w-2xl text-sm text-ink-secondary">
                   Compare two versions of a document in {selectedCourse ? <span className="font-medium text-ink">{selectedCourse.course_name}</span> : "the selected course"}. Changes come from extracted text and link to their source pages; unresolved alignments need your review.
                 </p>
@@ -903,7 +907,7 @@ export default function Dashboard(): JSX.Element {
           ) : null}
           {view === "account" ? <div className="scroll-pane h-full"><AccountView onLibrary={() => setView("library")} /></div> : null}
           {view === "system" ? (
-            <div className="scroll-pane h-full">
+            <div className="scroll-pane h-full [scrollbar-gutter:auto]">
               <SystemView
                 readiness={readiness}
                 readinessError={readinessError}

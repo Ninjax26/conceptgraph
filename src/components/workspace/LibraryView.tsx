@@ -6,6 +6,7 @@ import {
 
 import ExtractionReview from "@/components/ExtractionReview";
 import { useReviewerSession } from "@/components/SessionContext";
+import { Stack } from "@/components/table/Stack";
 import { EmptyState, IndeterminateBar, Segmented, StatusBadge } from "@/components/ui/primitives";
 import { graphDiagnosticMessages } from "@/lib/graphDiagnostics";
 import {
@@ -78,7 +79,7 @@ export function LibraryView(props: LibraryViewProps): JSX.Element {
     <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:py-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-[26px] font-semibold tracking-[-0.02em]">Library</h1>
+          <h1 className="font-serif text-[clamp(34px,3.6vw,48px)] font-medium leading-[1.05] tracking-[-0.022em]">Library</h1>
           <p className="mt-1 text-sm text-ink-secondary">{usage ? "Your courses and PDFs, private to this account." : "Documents in this shared workspace."}</p>
         </div>
         {empty ? null : <div className="flex items-center gap-2">
@@ -108,7 +109,7 @@ export function LibraryView(props: LibraryViewProps): JSX.Element {
         </p>
       ) : null}
       {courses.length ? (
-        <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="Courses">
+        <ul className="mt-8 grid gap-x-8 gap-y-8 sm:grid-cols-2 lg:grid-cols-3" aria-label="Courses">
           {courses.map((course) => <CourseCard key={course.course_id} course={course} onAsk={() => onAsk(course.course_id)} />)}
         </ul>
       ) : null}
@@ -181,8 +182,9 @@ export function LibraryView(props: LibraryViewProps): JSX.Element {
 function CourseCard({ course, onAsk }: { course: CourseSummary; onAsk: () => void }): JSX.Element {
   const ready = course.ready_documents > 0;
   return (
-    <li className="panel flex flex-col p-4">
-      <h2 className="line-clamp-2 text-[16px] font-semibold leading-snug tracking-[-0.01em]">{course.course_name}</h2>
+    <li className="group flex flex-col pt-5">
+      <Stack count={course.total_documents} title={course.course_name} className="mb-6 w-[92px] transition-transform duration-200 group-hover:-translate-y-1.5" />
+      <h2 className="line-clamp-2 font-serif text-[23px] font-medium leading-[1.15] tracking-[-0.01em]">{course.course_name}</h2>
       <p className="tabular mt-1 text-[13px] text-ink-secondary">
         {plural(course.total_documents, "PDF")}{course.graph_node_count ? ` · ${plural(course.graph_node_count, "concept")}` : ""}
       </p>

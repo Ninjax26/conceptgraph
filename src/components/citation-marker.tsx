@@ -44,6 +44,7 @@ export function CitationMarker({ source, active, onSelect }: {
         ref={ref}
         type="button"
         className="citation"
+        data-cite={source.index}
         aria-label={name}
         aria-describedby={tip ? tipId : undefined}
         aria-pressed={active ? true : undefined}

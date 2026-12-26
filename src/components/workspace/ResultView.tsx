@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import {
-  AlertTriangle, Check, ChevronDown, Copy, FileSearch, GitBranch, Info, RotateCw, ShieldAlert, Sparkles, Timer, UploadCloud,
+  AlertTriangle, ArrowRight, Check, ChevronDown, Copy, FileSearch, GitBranch, Info, RotateCw, ShieldAlert, Sparkles, Timer, UploadCloud,
 } from "lucide-react";
 
 import { AnswerBody, CitationRow, SourceList, type EvidenceSource } from "@/components/evidence";
+import { Stack } from "@/components/table/Stack";
 import { IndeterminateBar, StatusBadge } from "@/components/ui/primitives";
 import { isRefusal } from "@/lib/citations";
 import { retrievalSummary } from "@/lib/retrievalStatus";
@@ -65,7 +66,7 @@ export function ResultView({
       className="mx-auto w-full max-w-[46rem] px-5 pb-10 pt-7 sm:px-8"
       aria-labelledby="answer-question"
     >
-      <h2 id="answer-question" className="text-[22px] font-semibold leading-snug tracking-[-0.015em] sm:text-[24px]">{question}</h2>
+      <h2 id="answer-question" className="font-serif text-[clamp(26px,2.7vw,38px)] font-medium leading-[1.12] tracking-[-0.018em]">{question}</h2>
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
         {overview ? <StatusBadge tone="accent" icon={FileSearch} title="No AI wrote this answer">Quoted from your PDFs</StatusBadge> : <StatusBadge tone="neutral" icon={GitBranch} title="Retrieval mode actually used">
           {MODE_LABEL[actualMode ?? ""] ?? "Retrieval"}{fellBack ? " (fallback)" : ""}
@@ -206,7 +207,7 @@ function Diagnostics({ response }: { response: QueryResponse }): JSX.Element {
 function LoadingState({ question, mode, stage }: { stage?: string; question: string; mode: RetrievalMode }): JSX.Element {
   return (
     <div className="mx-auto w-full max-w-[46rem] px-5 pt-7 sm:px-8" aria-busy="true">
-      <h2 className="text-[22px] font-semibold leading-snug tracking-[-0.015em] text-ink-secondary sm:text-[24px]">{question}</h2>
+      <h2 className="font-serif text-[clamp(26px,2.7vw,38px)] font-medium leading-[1.12] tracking-[-0.018em] text-ink-secondary">{question}</h2>
       <div role="status" className="mt-4 flex items-center gap-2 text-meta text-ink-muted">
         <Sparkles className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
         {stage || `Retrieving evidence with ${MODE_LABEL[mode].toLowerCase()}…`}
@@ -235,35 +236,36 @@ function ErrorState({ error, onRetry }: { error: string; onRetry: () => void }):
 
 function WelcomeState({ course, starters, onStarter, onUpload, preparing }: { course: CourseSummary | undefined; starters: string[] | null; onStarter: (text: string) => void; onUpload: () => void; preparing: boolean }): JSX.Element {
   return (
-    <div className="mx-auto flex w-full max-w-[46rem] flex-col px-5 pt-10 sm:px-8 sm:pt-14">
-      <h2 className="font-serif text-[30px] font-medium leading-[1.15] tracking-[-0.015em]">
-        {course ? <>Ask about <span className="text-accent">{course.course_name}</span></> : preparing ? "Your PDF is being prepared" : "Start with a course PDF"}
-      </h2>
-      <p className="mt-2 max-w-lg text-[15px] leading-7 text-ink-secondary">
-        {course
-          ? "Answers cite the passages they use. Select a citation to inspect the source, or open the concept map to follow how ideas connect."
-          : preparing
-            ? "You can ask questions as soon as its text is indexed. The concept map can take a little longer."
-            : "Upload lecture notes, a textbook chapter or a syllabus. You'll be able to ask about it once its text is indexed."}
-      </p>
+    <div className="mx-auto flex w-full max-w-[46rem] flex-col px-5 pb-10 pt-9 sm:px-8 sm:pt-12">
+      <div className="flex items-start gap-8 sm:gap-12">
+        <div className="min-w-0 flex-1">
+          <h2 className="font-serif text-[clamp(32px,3.6vw,50px)] font-medium leading-[1.05] tracking-[-0.022em]">
+            {course ? course.course_name : preparing ? "Your PDF is being prepared" : "Start with a course PDF"}
+          </h2>
+          {course ? (
+            <p className="tabular mt-4 text-[17px] leading-8 text-ink-secondary">
+              {[[course.ready_documents, "PDF"], [course.processed_chunk_count, "passage"], [course.graph_node_count, "concept"]].map(([value, noun], index) => (
+                <span key={noun}>{index ? (index === 2 ? " and " : ", ") : ""}<strong className="font-serif text-[23px] font-medium text-ink">{value}</strong> {noun}{value === 1 ? "" : "s"}</span>
+              ))} ready to answer from. Every answer cites its page.
+            </p>
+          ) : (
+            <p className="mt-4 max-w-lg text-[16px] leading-7 text-ink-secondary">
+              {preparing ? "You can ask questions as soon as its text is indexed. The concept map can take a little longer."
+                : "Upload lecture notes, a textbook chapter or a syllabus. You'll be able to ask about it once its text is indexed."}
+            </p>
+          )}
+        </div>
+        <Stack count={course?.ready_documents ?? 1} title={course?.course_name} className="mt-3 hidden w-[118px] shrink-0 sm:block" />
+      </div>
       {course ? (
         <>
-          <dl className="mt-6 grid max-w-md grid-cols-3 gap-px overflow-hidden rounded-lg border border-line bg-line text-center">
-            {[["Ready PDFs", course.ready_documents], ["Passages", course.processed_chunk_count], ["Concepts", course.graph_node_count]].map(([label, value]) => (
-              <div key={label} className="bg-surface px-3 py-2.5">
-                <dt className="text-[11px] text-ink-muted">{label}</dt>
-                <dd className="tabular text-[18px] font-semibold">{value}</dd>
-              </div>
-            ))}
-          </dl>
           {starters === null || starters.length ? <>
-          <p className="mt-8 text-[13px] font-semibold">Questions from your concept map</p>
-          <div className="mt-3 grid gap-2" aria-busy={starters === null}>
-            {starters === null ? [0, 1, 2].map((row) => <div key={row} className="skeleton h-[46px] rounded-lg" />) : starters.map((starter) => (
-              <button key={starter} type="button" onClick={() => onStarter(starter)}
-                className="group flex items-center justify-between gap-3 rounded-lg border border-line bg-surface px-4 py-3 text-left text-sm text-ink-secondary transition-colors duration-100 hover:border-line-control hover:text-ink">
+          <p className="mt-10 text-[14px] font-semibold">Questions from your concept map</p>
+          <div className="mt-1.5 divide-y divide-line border-b border-line" aria-busy={starters === null}>
+            {starters === null ? [0, 1, 2].map((row) => <div key={row} className="py-4"><div className="skeleton h-6 w-3/4" /></div>) : starters.map((starter) => (
+              <button key={starter} type="button" onClick={() => onStarter(starter)} className="group flex w-full items-center justify-between gap-4 py-3.5 text-left font-serif text-[20px] leading-snug text-ink transition-colors duration-100 hover:text-accent">
                 {starter}
-                <span className="text-meta text-ink-muted opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">Use</span>
+                <ArrowRight className="h-5 w-5 shrink-0 text-ink-muted transition-transform duration-150 group-hover:translate-x-1 group-hover:text-accent" aria-hidden="true" />
               </button>
             ))}
           </div>

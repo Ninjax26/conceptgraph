@@ -10,48 +10,45 @@ export function SystemView({ readiness, readinessError, providers, onRefresh }: 
   providers: ProviderStatusResponse | null;
   onRefresh: () => void;
 }): JSX.Element {
-  const services = [
-    { name: "Search and answers", icon: Database, state: readinessError ? "unknown" : readiness ? "ok" : "loading", detail: "PostgreSQL, vector index and storage" },
-    { name: "Concept graph", icon: Network, state: readinessError || !readiness ? "unknown" : readiness.graph_available ? "ok" : "down", detail: readiness?.graph_available === false ? "Graph views and builds unavailable; vector search continues" : "Neo4j" },
-    {
-      name: "Document processing",
-      icon: Workflow,
-      state: readinessError || !readiness ? "unknown" : readiness.ingestion_available === false ? "down" : "ok",
-      detail: readiness ? `${readiness.processing_queue_depth} queued${typeof readiness.active_workers === "number" ? ` · ${readiness.active_workers} worker${readiness.active_workers === 1 ? "" : "s"}` : ""}` : "Worker and queue",
-    },
-  ] as const;
+  const known = Boolean(readiness) && !readinessError;
+  const primary = providers?.providers.find((provider) => provider.name === providers.primary);
+  const backup = providers?.providers.find((provider) => provider.name === providers.fallback_order[0]);
+  const queued = readiness?.processing_queue_depth ?? 0;
+  type State = "ok" | "backup" | "down" | "unknown";
+  const steps: Array<{ name: string; state: State; detail: string }> = [
+    { name: "Read PDFs", state: !known ? "unknown" : readiness?.ingestion_available === false ? "down" : "ok",
+      detail: !known ? "No answer yet" : readiness?.ingestion_available === false ? "Paused. Uploads wait in line" : queued ? `${queued} in line` : "Nothing waiting" },
+    { name: "Search pages", state: known ? "ok" : "unknown", detail: known ? "Ready" : "No answer yet" },
+    { name: "Follow concepts", state: !known ? "unknown" : readiness?.graph_available ? "ok" : "down",
+      detail: !known ? "No answer yet" : readiness?.graph_available ? "Ready" : "Down. Answers use search only" },
+    { name: "Write answers", state: !primary ? "unknown" : primary.configured && primary.available ? "ok" : backup?.configured && backup.available ? "backup" : "down",
+      detail: !primary ? "Not reported" : primary.configured && primary.available ? `With ${title(primary.name)}` : backup?.configured && backup.available ? `With ${title(backup.name)}, the backup` : "Quotes from your pages instead" },
+  ];
+  const down = steps.filter((step) => step.state === "down");
+  const headline = readinessError ? "We can't reach the server." : !readiness ? "Checking each part."
+    : down.length ? `${down[0].name === "Follow concepts" ? "The concept map is down." : down[0].name === "Read PDFs" ? "New PDFs are waiting." : "Answer writing is resting."}`
+      : "Everything is running.";
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 lg:py-8">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[26px] font-semibold tracking-[-0.02em]">System details</h1>
-          <p className="mt-1 text-sm text-ink-secondary">Whether search, the concept graph and document processing are available right now.</p>
+    <div>
+      <div className="lapis-band">
+        <div className="mx-auto w-full max-w-5xl px-5 py-10 sm:px-8 lg:py-14">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <h1 className="max-w-[14ch] font-serif text-[clamp(38px,5vw,64px)] font-medium leading-[1.03] tracking-[-0.025em]" aria-live="polite">{headline}</h1>
+            <button type="button" className="table-tool" onClick={onRefresh}><RefreshCw className="h-4 w-4" aria-hidden="true" /> Check again</button>
+          </div>
+          <ol className="line" aria-label="How a question is answered, and whether each part is working">
+            {steps.map((step) => (
+              <li key={step.name} className={`line-stop line-${step.state}`}>
+                <i aria-hidden="true" />
+                <span className="block text-[17px] font-semibold">{step.name}</span>
+                <span className="mt-1 block text-[14px] leading-6 opacity-85"><span className="sr-only">{{ ok: "Working", backup: "Working on a backup", down: "Not working", unknown: "Unknown" }[step.state]}. </span>{step.detail}</span>
+              </li>
+            ))}
+          </ol>
         </div>
-        <button type="button" className="btn-secondary btn-sm" onClick={onRefresh}><RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> Refresh</button>
-      </header>
-
-      <section aria-labelledby="services-heading" className="mt-6">
-        <h2 id="services-heading" className="text-[15px] font-semibold">Services</h2>
-        <ul className="mt-3 grid gap-3 md:grid-cols-3">
-          {services.map(({ name, icon: Icon, state, detail }) => (
-            <li key={name} className="panel p-4">
-              <div className="flex items-center gap-2">
-                <Icon className="h-4 w-4 text-ink-muted" aria-hidden="true" />
-                <span className="font-medium">{name}</span>
-              </div>
-              <div className="mt-2.5">
-                {state === "ok" ? <StatusBadge tone="success" icon={CheckCircle2}>Available</StatusBadge>
-                  : state === "down" ? <StatusBadge tone="warning" icon={CloudOff}>Unavailable</StatusBadge>
-                    : state === "loading" ? <StatusBadge tone="neutral" icon={CircleDashed}>Checking</StatusBadge>
-                      : <StatusBadge tone="neutral" icon={CircleDashed}>Unknown</StatusBadge>}
-              </div>
-              <p className="mt-2 text-meta text-ink-muted">{detail}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
-
+      </div>
+      <div className="mx-auto w-full max-w-5xl px-5 pb-12 sm:px-8">
       <section aria-labelledby="providers-heading" className="mt-8">
         <h2 id="providers-heading" className="text-[15px] font-semibold">AI providers</h2>
         {!providers ? (
@@ -132,6 +129,9 @@ export function SystemView({ readiness, readinessError, providers, onRefresh }: 
           </>
         )}
       </section>
+      </div>
     </div>
   );
 }
+
+const title = (name: string): string => name.charAt(0).toUpperCase() + name.slice(1);
