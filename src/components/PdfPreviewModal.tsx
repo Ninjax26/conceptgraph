@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ExternalLink, FileText, RotateCw, X } from "lucide-react";
 
+import { API_BASE_URL, privatePreview } from "@/services/api";
 import { Spinner } from "@/components/ui/primitives";
 
 interface PdfPreviewModalProps {
@@ -34,6 +35,23 @@ export default function PdfPreviewModal({ isOpen, onClose, previewUrl, title, ex
     };
   }, [isOpen, previewUrl]);
 
+  const personal = previewUrl.startsWith(API_BASE_URL + "/ingest/");
+  const [pdf, setPdf] = useState<{source: string; href: string}>();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!isOpen || !personal) return;
+    const controller = new AbortController();
+    let blob: string | undefined;
+    setFailed(false);
+    setPdf(undefined);
+    void privatePreview(previewUrl.split("#")[0], controller.signal).then((result) => {
+      if (controller.signal.aborted) return URL.revokeObjectURL(result);
+      blob = result;
+      setPdf({source: previewUrl, href: result + new URL(previewUrl, location.href).hash});
+    }).catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => { controller.abort(); if (blob) URL.revokeObjectURL(blob); };
+  }, [isOpen, previewUrl, personal, attempt]);
+  const href = personal ? (pdf?.source === previewUrl ? pdf.href : undefined) : previewUrl;
   if (!isOpen) return null;
   const page = /#page=(\d+)/.exec(previewUrl)?.[1];
 
@@ -55,7 +73,7 @@ export default function PdfPreviewModal({ isOpen, onClose, previewUrl, title, ex
           <button type="button" className="icon-btn tooltip" data-tip="Reload" aria-label="Reload document" onClick={() => { setLoaded(false); setAttempt((value) => value + 1); }}>
             <RotateCw className="h-4 w-4" aria-hidden="true" />
           </button>
-          <a className="btn-secondary btn-sm" href={previewUrl} target="_blank" rel="noreferrer">
+          <a className="btn-secondary btn-sm" href={href} target="_blank" rel="noreferrer">
             <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /> New tab
           </a>
           <button type="button" onClick={onClose} className="icon-btn" aria-label="Close source viewer">
@@ -72,9 +90,9 @@ export default function PdfPreviewModal({ isOpen, onClose, previewUrl, title, ex
           ) : null}
           <div className="relative min-h-0 flex-1 bg-surface-muted">
             {!loaded ? (
-              <div className="absolute inset-0 grid place-items-center text-sm text-ink-muted"><Spinner label="Loading page…" /></div>
+              <div className="absolute inset-0 grid place-items-center text-sm text-ink-muted">{failed && personal ? <p role="alert">Could not load the PDF. Try Reload.</p> : <Spinner label="Loading page…" />}</div>
             ) : null}
-            <iframe key={attempt} className="relative h-full w-full" src={previewUrl} title={title} onLoad={() => setLoaded(true)} />
+            {href && <iframe key={attempt} className="relative h-full w-full" src={href} title={title} onLoad={() => setLoaded(true)} />}
           </div>
         </div>
         <p className="shrink-0 border-t border-line px-4 py-1.5 text-[11px] text-ink-muted">

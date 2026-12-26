@@ -28,6 +28,7 @@ export default function Home(): JSX.Element {
         <div className="mx-auto flex w-[min(100%-2.5rem,1200px)] flex-wrap items-center justify-between gap-3 py-6 text-meta text-ink-muted">
           <span className="inline-flex items-center gap-2"><LogoMark className="h-5 w-5" /> ConceptGraph · a source-grounded GraphRAG portfolio project</span>
           <span className="flex flex-wrap gap-4">
+            <a className="hover:text-ink" href="/privacy.html">Privacy</a>
             <a className="hover:text-ink" href={GITHUB} target="_blank" rel="noreferrer">GitHub</a>
             <a className="hover:text-ink" href={`${REPO}/evaluation/README.md`} target="_blank" rel="noreferrer">Evaluation</a>
             <a className="hover:text-ink" href="https://conceptgraph-api.onrender.com/api/v1/ready" target="_blank" rel="noreferrer">API status</a>
@@ -58,11 +59,11 @@ function Hero(): JSX.Element {
               Explore the prepared sample <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
             </a>
             <a href="/dashboard" data-route className="inline-flex min-h-11 items-center gap-1.5 text-[15px] font-medium text-ink-secondary underline-offset-4 hover:text-ink hover:underline">
-              Reviewer access <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              Open workspace <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </a>
           </motion.div>
           <motion.p variants={rise} className="mt-5 max-w-[30rem] text-meta leading-5 text-ink-muted">
-            No sign-in, no AI calls. Live processing runs on free-tier hosting, so the first live request can take about 30 seconds.
+            The sample needs no sign-in or AI calls. Live processing runs on free-tier hosting, so the first live request can take about 30 seconds.
           </motion.p>
         </motion.div>
         <motion.div initial={reduced ? false : { opacity: 0, y: 24, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.8, delay: 0.25, ease }} className="min-w-0">
@@ -110,7 +111,7 @@ function WorkspaceBand(): JSX.Element {
       <MacbookReveal media={DEMO}>
         <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#A3B3FF]">The workspace</p>
         <h2 className="mt-3 font-serif text-[30px] font-medium leading-[1.12] tracking-[-0.02em] sm:text-[40px]">Question, evidence and graph, side by side.</h2>
-        <p className="mx-auto mt-3 max-w-md text-[13px] leading-5 text-white/70">The preview opens on the reviewer workspace. The recording shows the prepared sample, from a saved answer to the TLS prerequisite chain.</p>
+        <p className="mx-auto mt-3 max-w-md text-[13px] leading-5 text-white/70">The recording shows the prepared sample, from a saved answer to the TLS prerequisite chain.</p>
       </MacbookReveal>
     </div>
   );

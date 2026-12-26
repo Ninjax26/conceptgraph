@@ -1,6 +1,7 @@
 import { FormEvent, ReactNode, useEffect, useMemo, useState } from "react";
 import { ArrowRight, BookOpen, CloudOff, KeyRound, LoaderCircle, RotateCw, ShieldCheck } from "lucide-react";
 
+import PersonalWorkspace from "./PersonalWorkspace";
 import { SessionContext } from "@/components/SessionContext";
 import { Spinner } from "@/components/ui/primitives";
 import { cleanError } from "@/lib/uploadLabels";
@@ -9,6 +10,7 @@ import { createAuthSession, deleteAuthSession, getAuthSession } from "@/services
 type AccessState = "checking" | "locked" | "unlocked" | "error";
 
 export default function DemoAccessGate({ children }: { children: ReactNode }): JSX.Element {
+  const [personal, setPersonal] = useState<{url: string; publishableKey: string}>();
   const [state, setState] = useState<AccessState>("checking");
   const [accessCode, setAccessCode] = useState("");
   const [message, setMessage] = useState("");
@@ -32,6 +34,10 @@ export default function DemoAccessGate({ children }: { children: ReactNode }): J
     getAuthSession()
       .then((session) => {
         if (!active) return;
+        if (session.supabase_url && session.publishable_key) {
+          setPersonal({url: session.supabase_url, publishableKey: session.publishable_key});
+          return;
+        }
         setProtectionEnabled(session.enabled);
         setState(session.authenticated ? "unlocked" : "locked");
       })
@@ -70,6 +76,7 @@ export default function DemoAccessGate({ children }: { children: ReactNode }): J
     },
   }), [protectionEnabled]);
 
+  if (personal) return <PersonalWorkspace {...personal}>{children}</PersonalWorkspace>;
   if (state === "checking") {
     return (
       <main className="grid min-h-[calc(100dvh-56px)] place-items-center p-6 text-sm text-ink-secondary">

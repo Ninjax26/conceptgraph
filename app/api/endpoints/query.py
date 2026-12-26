@@ -22,6 +22,7 @@ from app.services.graph_evidence import (
     prerequisite_clause_refusal, score_graph_prerequisites, verified_prerequisite_evidence,
 )
 from app.services.course_service import CourseNotFoundError, CourseNotReadyError, CourseService
+from app.services.workspaces import reserve
 from app.core.database import get_postgres_session
 
 
@@ -220,6 +221,7 @@ async def _answer(request, retrieval_service, db, progress, profile):
     except CourseNotReadyError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
+    await reserve(db, "questions")
     course_ms = round((time.perf_counter() - query_started) * 1000, 2)
     progress("retrieving")
     key = scope_key(course_context, request.question, request.retrieval_mode)

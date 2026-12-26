@@ -1,5 +1,9 @@
-from fastapi import APIRouter, HTTPException, Request, Response, status
+import httpx
+from fastapi import Depends, APIRouter, HTTPException, Request, Response, status
 
+from app.core.identity import verified_workspace
+from app.core.database import get_postgres_session
+from app.services.workspaces import usage
 from app.core.client_ip import client_ip
 from app.core.config import settings
 from app.schemas.auth import AccessCodeRequest, AuthSessionResponse
@@ -15,6 +19,8 @@ async def create_session(
     response: Response,
 ) -> AuthSessionResponse:
     response.headers["Cache-Control"] = "no-store"
+    if settings.supabase_url:
+        raise HTTPException(403, "Use Google sign-in.")
     if not demo_access_service.enabled:
         return AuthSessionResponse(enabled=False, authenticated=True)
 
@@ -63,6 +69,13 @@ async def create_session(
 @router.get("/session", response_model=AuthSessionResponse)
 async def get_session(request: Request, response: Response) -> AuthSessionResponse:
     response.headers["Cache-Control"] = "no-store"
+    if settings.supabase_url:
+        try:
+            workspace = await verified_workspace(request.headers.get("Authorization", ""))
+        except httpx.HTTPError as exc:
+            raise HTTPException(503, "Sign-in verification unavailable.") from exc
+        return AuthSessionResponse(enabled=True, authenticated=bool(workspace), supabase_url=settings.supabase_url,
+                                   publishable_key=settings.supabase_publishable_key)
     if not demo_access_service.enabled:
         return AuthSessionResponse(
             enabled=False,
@@ -78,6 +91,11 @@ async def get_session(request: Request, response: Response) -> AuthSessionRespon
         authenticated=expires_in is not None,
         expires_in_seconds=expires_in,
     )
+
+
+@router.get("/usage")
+async def account_usage(db=Depends(get_postgres_session)):
+    return await usage(db)
 
 
 @router.delete("/session", status_code=status.HTTP_204_NO_CONTENT)

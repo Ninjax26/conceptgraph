@@ -1,3 +1,4 @@
+import re
 from functools import lru_cache
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
@@ -37,6 +38,13 @@ class Settings(BaseSettings):
         default="",
         validation_alias=AliasChoices("ALLOWED_ORIGINS", "CORS_ALLOWED_ORIGINS"),
     )
+    supabase_url: str = Field(default="", alias="SUPABASE_URL")
+    supabase_publishable_key: str = Field(default="", alias="SUPABASE_PUBLISHABLE_KEY")
+    personal_questions: int = Field(default=10, ge=1, alias="PERSONAL_QUESTIONS_PER_DAY")
+    personal_uploads: int = Field(default=2, ge=1, alias="PERSONAL_UPLOADS_PER_DAY")
+    personal_courses: int = Field(default=3, ge=1, alias="PERSONAL_COURSES")
+    personal_documents: int = Field(default=5, ge=1, alias="PERSONAL_DOCUMENTS")
+    personal_storage_mb: int = Field(default=50, ge=1, alias="PERSONAL_STORAGE_MB")
     demo_access_token: SecretStr | None = Field(default=None, alias="DEMO_ACCESS_TOKEN")
     auth_cookie_name: str = Field(default="conceptgraph_access", alias="AUTH_COOKIE_NAME")
     auth_cookie_secure: bool = Field(default=False, alias="AUTH_COOKIE_SECURE")
@@ -350,7 +358,12 @@ class Settings(BaseSettings):
         token = self.demo_access_token_value
         if token is not None and len(token) < 24:
             raise ValueError("DEMO_ACCESS_TOKEN must contain at least 24 characters.")
-        if self.require_upload_auth and token is None:
+        if self.supabase_url or self.supabase_publishable_key:
+            if not re.fullmatch(r"https://[a-z0-9-]+\.supabase\.co", self.supabase_url):
+                raise ValueError("Set SUPABASE_URL to your project HTTPS origin.")
+            if not self.supabase_publishable_key.startswith("sb_publishable_"):
+                raise ValueError("Only a Supabase publishable key is permitted.")
+        if self.require_upload_auth and token is None and not self.supabase_url:
             raise ValueError(
                 "DEMO_ACCESS_TOKEN is required when REQUIRE_UPLOAD_AUTH=true."
             )
@@ -410,11 +423,11 @@ class Settings(BaseSettings):
             missing.append("RERANK_PROVIDER=cohere")
         if not self.configured_cors_origins:
             missing.append("ALLOWED_ORIGINS")
-        if not self.demo_access_token_value:
+        if not self.demo_access_token_value and not self.supabase_url:
             missing.append("DEMO_ACCESS_TOKEN")
         if not self.require_upload_auth:
             missing.append("REQUIRE_UPLOAD_AUTH=true")
-        if not self.public_sample_course_id:
+        if not self.public_sample_course_id and not self.supabase_url:
             missing.append("PUBLIC_SAMPLE_COURSE_ID")
         if self.object_storage_backend == "s3" and not self.s3_endpoint_url:
             missing.append("S3_ENDPOINT_URL")

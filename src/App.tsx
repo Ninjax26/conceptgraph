@@ -19,7 +19,7 @@ const TITLES: Record<Page, string> = {
   missing: "Page not found | ConceptGraph",
   home: "ConceptGraph | Understand the connections. Verify the answers.",
   sample: "Prepared sample | ConceptGraph",
-  dashboard: "Reviewer workspace | ConceptGraph",
+  dashboard: "My workspace | ConceptGraph",
 };
 
 export default function App(): JSX.Element {
@@ -74,7 +74,7 @@ export default function App(): JSX.Element {
             <span className="hidden h-5 w-px bg-line sm:block" aria-hidden="true" />
             <div className="flex items-center gap-0.5">
               <NavLink href="/sample" active={page === "sample"} icon={BookOpen} label="Sample" longLabel="Prepared sample" />
-              <NavLink href="/dashboard" active={page === "dashboard"} icon={Network} label="Workspace" longLabel="Reviewer workspace" />
+              <NavLink href="/dashboard" active={page === "dashboard"} icon={Network} label="Workspace" longLabel="My workspace" />
             </div>
             <div className="ml-auto flex items-center gap-1.5">
               {(page === "sample" || page === "dashboard") ? (

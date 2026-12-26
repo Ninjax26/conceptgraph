@@ -18,6 +18,7 @@ from app.core.processing import (
 from app.services.graph_batch_cache import CacheEntry, save_cache_entry
 from app.models.document_upload import (
     Course,
+    WorkspaceCourse,
     DocumentUpload,
     GraphExtractionCheckpoint,
     ProcessingAttempt,
@@ -281,6 +282,8 @@ class UploadService:
         query = (
             select(DocumentUpload.upload_id)
             .where(
+                or_(DocumentUpload.course_uuid.is_(None),
+                    DocumentUpload.course_uuid.not_in(select(WorkspaceCourse.course_id))),
                 DocumentUpload.created_at < created_before,
                 DocumentUpload.stage.in_(self.DELETABLE_STAGES),
             )
@@ -504,6 +507,8 @@ class UploadService:
             if wait:
                 await session.rollback()
                 raise GraphRetryNotDue(wait)
+        from app.services.workspaces import reserve
+        await reserve(session, "uploads")
         record.task_id = task_id
         record.status = "active"
         record.stage = ProcessingStage.UPLOADED.value

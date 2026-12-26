@@ -1,0 +1,92 @@
+"""HTTP sessions see only their courses. Worker sessions retain their existing job scope."""
+from datetime import datetime, timezone
+
+from fastapi import HTTPException
+from sqlalchemy import event, func, or_, select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import with_loader_criteria
+
+from app.core.config import settings
+from app.models.document_upload import Course, DocumentUpload, WorkspaceCourse, WorkspaceUsage
+
+
+def owner(session):
+    info = getattr(session, "info", None)
+    return info.get("workspace") if isinstance(info, dict) else None
+
+
+def scope_session(session, workspace):
+    session.info["workspace"] = workspace
+    courses = select(WorkspaceCourse.course_id)
+    if workspace:
+        courses = courses.where(WorkspaceCourse.workspace == workspace)
+        course_filter = Course.id.in_(courses)
+        document_filter = DocumentUpload.course_uuid.in_(courses)
+    else:
+        # Even a return to legacy auth must not expose personal uploads.
+        course_filter = Course.id.not_in(courses)
+        document_filter = or_(DocumentUpload.course_uuid.is_(None), DocumentUpload.course_uuid.not_in(courses))
+
+    @event.listens_for(session.sync_session, "do_orm_execute")
+    def scope(execution):
+        if execution.execution_options.get("installation_totals"):
+            return
+        if execution.is_select or execution.is_update or execution.is_delete:
+            execution.statement = execution.statement.options(
+                with_loader_criteria(Course, course_filter, include_aliases=True, propagate_to_loaders=False),
+                with_loader_criteria(DocumentUpload, document_filter, include_aliases=True, propagate_to_loaders=False),
+            )
+
+
+def today():
+    return datetime.now(timezone.utc).date().isoformat()
+
+
+async def usage(session):
+    workspace = owner(session)
+    if not workspace:
+        raise HTTPException(403, "Sign in to see your usage.")
+    row = await session.get(WorkspaceUsage, (workspace, today()))
+    documents, size, pending = (await session.execute(select(
+        func.count(DocumentUpload.upload_id), func.coalesce(func.sum(DocumentUpload.source_bytes), 0),
+        func.count(DocumentUpload.upload_id).filter(DocumentUpload.status == "active"),
+    ))).one()
+    courses = await session.scalar(select(func.count(Course.id)))
+    return {
+        "used": dict(questions=row.questions if row else 0, uploads=row.uploads if row else 0,
+                     documents=documents, courses=courses, source_bytes=size, pending=pending),
+        "limits": dict(questions=settings.personal_questions, uploads=settings.personal_uploads,
+                       documents=settings.personal_documents, courses=settings.personal_courses,
+                       source_bytes=settings.personal_storage_mb * 1024**2, pending=1),
+    }
+
+
+async def reserve(session, kind, *, new_bytes=None):
+    workspace = owner(session)
+    if not workspace:
+        return
+    if kind == "uploads":
+        # Caller holds the same transaction-scoped admission lock as global accounting.
+        stats = await usage(session)
+        used, limits = stats["used"], stats["limits"]
+        if used["pending"]:
+            raise HTTPException(429, "Wait for your current PDF to finish processing.")
+        if new_bytes is not None:
+            # The new course has already been flushed, the new PDF has not.
+            if used["courses"] > limits["courses"] or used["documents"] >= limits["documents"]:
+                raise HTTPException(429, "Your course or PDF limit is reached. Remove a PDF first.")
+            if used["source_bytes"] + new_bytes > limits["source_bytes"]:
+                raise HTTPException(429, "Your workspace storage is full.")
+    column, cap = {
+        "questions": (WorkspaceUsage.questions, settings.personal_questions),
+        "uploads": (WorkspaceUsage.uploads, settings.personal_uploads),
+    }[kind]
+    statement = insert(WorkspaceUsage).values(workspace=workspace, day=today(), **{kind: 1})
+    statement = statement.on_conflict_do_update(
+        index_elements=["workspace", "day"], set_={kind: column + 1}, where=column < cap,
+    ).returning(column)
+    if await session.scalar(statement) is None:
+        raise HTTPException(429, f"Daily limit reached ({cap} {kind}). Resets at midnight UTC.")
+    if kind == "questions":
+        # Release the row lock before invoking any external providers.
+        await session.commit()

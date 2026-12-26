@@ -8,4 +8,6 @@ class AccessCodeRequest(BaseModel):
 class AuthSessionResponse(BaseModel):
     enabled: bool
     authenticated: bool
+    supabase_url: str | None = None
+    publishable_key: str | None = None
     expires_in_seconds: int | None = None

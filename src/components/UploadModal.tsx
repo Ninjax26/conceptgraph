@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useId, useState, type DragEvent } from "react";
 import { Check, CheckCircle2, FileText, FileUp, Info, Loader2, UploadCloud, X } from "lucide-react";
 
+import { useReviewerSession } from "./SessionContext";
 import { Dialog } from "@/components/ui/primitives";
 import { cleanError } from "@/lib/uploadLabels";
 import { cn } from "@/lib/utils";
@@ -29,6 +30,7 @@ function formatBytes(bytes: number): string {
 }
 
 export default function UploadModal({ isOpen, onClose, onUploaded, courses = [], defaultCourseId = "", onViewLibrary }: UploadModalProps): JSX.Element | null {
+  const personal = Boolean(useReviewerSession().usage);
   const [courseId, setCourseId] = useState(defaultCourseId);
   const [file, setFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
@@ -181,7 +183,7 @@ export default function UploadModal({ isOpen, onClose, onUploaded, courses = [],
 
           <p className="flex gap-2 rounded-md bg-info-soft px-3 py-2.5 text-meta leading-5 text-info">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            Uploads are visible to all reviewers. Documents in the configured public sample course are visible to visitors. Use non-confidential material only.
+            {personal ? "Only you can access these PDFs in ConceptGraph. AI providers process document text. Uploads, retries and published corrections count toward your daily limit." : "This is a shared workspace. Only upload non-confidential material."}
           </p>
 
           <div className="flex justify-end gap-2 pt-1">

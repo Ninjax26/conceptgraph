@@ -10,6 +10,7 @@ from fastapi.responses import Response
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import text
 
+from app.services.workspaces import owner, reserve, usage as personal_usage
 from app.core.database import get_postgres_session
 from app.core.blocking import run_blocking_safely
 from app.core.config import settings
@@ -108,9 +109,12 @@ async def upload_document(
         await db.rollback()
         raise HTTPException(status_code=429, detail=str(exc)) from exc
 
+    await reserve(db, "uploads", new_bytes=len(content))
     upload_id = str(uuid4())
     task_id = str(uuid4())
     storage_key = StorageService.object_key(course.id, content_hash)
+    if owner(db):
+        storage_key = f"workspaces/{owner(db)}/{storage_key}"
     try:
         await run_blocking_safely(storage_service.put_pdf, storage_key, content)
     except ObjectStorageError as exc:
@@ -231,6 +235,8 @@ async def list_upload_page(
 
 @router.get("/resources")
 async def installation_resources(db: AsyncSession = Depends(get_postgres_session)) -> dict:
+    if owner(db):
+        return await personal_usage(db)
     from dataclasses import asdict
     usage = await resource_budget_service.usage(db)
     return {"usage": asdict(usage), "limits": {

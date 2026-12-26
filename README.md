@@ -8,7 +8,7 @@
 
 [Watch the 23-second demo](https://conceptgraph-frontend.onrender.com/workspace-demo.mp4)
 
-> **Scope:** a deployed portfolio demo, not multi-tenant SaaS. The [preview](https://conceptgraph-frontend.onrender.com/sample) works without login or AI quota. Live uploads need a reviewer code, and reviewers share one workspace. The free-tier API can take ~30 s to wake.
+> The [public sample](https://conceptgraph-frontend.onrender.com/sample) works without login or AI quota. [Configure Google sign-in](docs/WORKSPACES.md) to give each account a private library and individual usage limits. The free-tier API can take about 30 seconds to wake.
 
 ## What it does
 
@@ -63,7 +63,7 @@ Tests: `python -m unittest discover -s tests` and `npm run test:frontend && npm 
 
 ## Limitations
 
-Reviewers share data and one access code. Rate limits and provider metrics are per-process and reset on restart. OCR does not handle tables, diagrams, handwriting or equations well. Concept-name matching cannot merge synonyms or tell homonyms apart. All evaluation sets are small and authored by the developer. Next steps: an independently labelled multi-subject benchmark and graph-quality checks on real course material.
+Legacy reviewer mode shares a library. Enable Google authentication before accepting personal uploads. Rate limits and provider metrics are per-process and reset on restart. OCR does not handle tables, diagrams, handwriting or equations well. Concept-name matching cannot merge synonyms or tell homonyms apart. All evaluation sets are small and authored by the developer. Next steps: an independently labelled multi-subject benchmark and graph-quality checks on real course material.
 
 ## Maintenance and contributions
 

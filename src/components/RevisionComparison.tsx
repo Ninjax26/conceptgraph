@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import PdfPreviewModal from "./PdfPreviewModal";
 import { API_BASE_URL, fetchJson } from "../services/api";
 
 type DocumentInfo = { id: string; filename: string; created_at: string };
@@ -18,8 +19,13 @@ const docLabel = (doc: DocumentInfo) => `${doc.filename} · ${new Date(doc.creat
 const sectionLabel = (section: Section) => `${section.heading || "Untitled section"} · p. ${section.page} · § ${section.id}`;
 
 function SourcePage({ doc, page }: { doc: DocumentInfo; page: number }) {
-  return <a className="break-all font-medium text-accent underline-offset-2 hover:underline" target="_blank" rel="noreferrer"
-    href={`${API_BASE_URL}/ingest/uploads/${encodeURIComponent(doc.id)}/preview#page=${page}`}>{doc.filename} · p. {page}</a>;
+  const [open, setOpen] = useState(false);
+  return <>
+    <button type="button" className="break-all text-left font-medium text-accent underline-offset-2 hover:underline"
+      onClick={() => setOpen(true)}>{doc.filename} · p. {page}</button>
+    {open && <PdfPreviewModal isOpen onClose={() => setOpen(false)} title={doc.filename}
+      previewUrl={`${API_BASE_URL}/ingest/uploads/${encodeURIComponent(doc.id)}/preview#page=${page}`} />}
+  </>;
 }
 
 function ReviewSection({ earlier, suggested, result, onSave, busy }: {

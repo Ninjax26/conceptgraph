@@ -270,3 +270,18 @@ class PageTextCorrection(Base):
     source_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     revision: Mapped[int] = mapped_column(Integer, nullable=False)
     corrected_text: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class WorkspaceCourse(Base):
+    """One personal workspace per verified issuer + subject. Unmapped courses are legacy."""
+    __tablename__ = "workspace_courses"
+    course_id: Mapped[str] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"), primary_key=True)
+    workspace: Mapped[str] = mapped_column(String(64), index=True)
+
+
+class WorkspaceUsage(Base):
+    __tablename__ = "workspace_usage"
+    workspace: Mapped[str] = mapped_column(String(64), primary_key=True)
+    day: Mapped[str] = mapped_column(String(10), primary_key=True)
+    questions: Mapped[int] = mapped_column(Integer, default=0)
+    uploads: Mapped[int] = mapped_column(Integer, default=0)

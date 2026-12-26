@@ -40,7 +40,7 @@ export default function PublicSampleCourse({ open, onClose }: { open: boolean; o
         size="xl"
         icon={Radio}
         title={sample?.course_name ?? "Live uploaded course"}
-        description="A read-only course processed by the live pipeline. Uploads and questions remain reviewer-only."
+        description="A read-only course processed by the live pipeline. Sign in to upload PDFs and ask questions."
       >
         {error ? (
           <EmptyState icon={CloudOff} title="Couldn't reach the server" detail={error} />

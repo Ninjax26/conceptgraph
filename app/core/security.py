@@ -2,11 +2,13 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
 
+import httpx
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 from starlette.types import ASGIApp
 
+from app.core.identity import verified_workspace
 from app.core.client_ip import client_ip
 from app.core.config import settings
 from app.services.security_service import demo_access_service, rate_limit_service
@@ -32,10 +34,17 @@ class DemoProtectionMiddleware(BaseHTTPMiddleware):
         request: Request,
         call_next: Callable[[Request], Awaitable[Response]],
     ) -> Response:
-        if not demo_access_service.enabled or not _is_protected(request):
+        if not _is_protected(request) or (not settings.supabase_url and not demo_access_service.enabled):
             return await call_next(request)
 
-        credential = _request_credential(request)
+        if settings.supabase_url:
+            try:
+                credential = await verified_workspace(request.headers.get("Authorization", ""))
+            except httpx.HTTPError:
+                return JSONResponse(status_code=503, content={"detail": "Sign-in verification unavailable."})
+            request.state.workspace = credential
+        else:
+            credential = _request_credential(request)
         if credential is None:
             return JSONResponse(
                 status_code=401,
@@ -47,7 +56,9 @@ class DemoProtectionMiddleware(BaseHTTPMiddleware):
         # browser requests through CORS preflight, unlike multipart form POSTs.
         authorization = request.headers.get("Authorization", "")
         scheme, _, bearer = authorization.partition(" ")
-        bearer_authenticated = scheme.casefold() == "bearer" and demo_access_service.verify_access_token(bearer)
+        bearer_authenticated = bool(settings.supabase_url) or (
+            scheme.casefold() == "bearer" and demo_access_service.verify_access_token(bearer)
+        )
         if request.method not in {"GET", "HEAD", "OPTIONS"} and not bearer_authenticated:
             if request.headers.get("X-ConceptGraph-Request") != "1":
                 return JSONResponse(status_code=403, content={"detail": "Request verification failed. Refresh the dashboard and try again."})

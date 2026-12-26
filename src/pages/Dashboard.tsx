@@ -709,14 +709,22 @@ export default function Dashboard(): JSX.Element {
         </ul>
         {session.protectionEnabled ? (
           compact ? (
-            <button type="button" onClick={session.endSession} className="icon-btn tooltip tooltip-right" data-tip="End session" aria-label="End reviewer session">
+            <button type="button" onClick={session.endSession} className="icon-btn tooltip tooltip-right" data-tip="End session" aria-label="Sign out">
               <LogOut className="h-4 w-4" aria-hidden="true" />
             </button>
           ) : (
             <div className="rounded-md border border-line bg-surface px-2.5 py-2">
-              <p className="text-[12px] font-medium text-ink-secondary">Verified reviewer session</p>
-              <p className="text-[11px] text-ink-muted">Shared workspace · uploads expire</p>
-              <button type="button" onClick={session.endSession} className="btn-ghost btn-sm -ml-2 mt-1"><LogOut className="h-3.5 w-3.5" aria-hidden="true" /> End session</button>
+              <p className="truncate text-[12px] font-medium text-ink-secondary">{session.email ?? "Verified reviewer session"}</p>
+              {session.usage ? (
+                <div className="mt-2 space-y-1 text-xs text-ink-secondary" aria-label="Personal usage">
+                  <p>{session.usage.used.documents}/{session.usage.limits.documents} PDFs · {session.usage.used.courses}/{session.usage.limits.courses} courses</p>
+                  <progress aria-label="Storage used" className="h-1.5 w-full accent-current" max={session.usage.limits.source_bytes} value={session.usage.used.source_bytes} />
+                  <p>{(session.usage.used.source_bytes / 1048576).toFixed(1)} / {session.usage.limits.source_bytes / 1048576} MB</p>
+                  <p>{session.usage.used.questions}/{session.usage.limits.questions} questions · {session.usage.used.uploads}/{session.usage.limits.uploads} uploads</p>
+                  <p className="text-ink-muted">Daily limits reset at 00:00 UTC</p>
+                </div>
+              ) : <p className="text-[11px] text-ink-muted">Shared workspace · uploads expire</p>}
+              <button type="button" onClick={session.endSession} className="btn-ghost btn-sm -ml-2 mt-1"><LogOut className="h-3.5 w-3.5" aria-hidden="true" /> Sign out</button>
             </div>
           )
         ) : null}

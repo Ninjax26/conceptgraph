@@ -85,6 +85,7 @@ class PerClientRateLimitTests(unittest.TestCase):
     def test_reviewers_sharing_one_code_get_separate_budgets(self):
         limiter = RateLimitService()
         with patch("app.core.security.settings") as config:
+            config.supabase_url = ""
             config.rate_limit_requests_per_minute = 1
             config.rate_limit_expensive_per_minute = 1
             auth = {"Authorization": f"Bearer {TOKEN}"}

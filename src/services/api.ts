@@ -1,3 +1,4 @@
+import { accessToken } from "./account";
 import { readQueryStream, type QueryProgress } from "./queryStream";
 
 export interface ConceptNode {
@@ -220,6 +221,15 @@ async function fetchWithTimeout(url: string, options: RequestInit & { timeout?: 
   }
   
   try {
+    const target = new URL(url, location.href);
+    const base = new URL(API_BASE_URL, location.href);
+    if (target.origin !== base.origin || !target.pathname.startsWith(base.pathname + "/")) {
+      throw new Error("Unexpected API location.");
+    }
+    if (!url.startsWith(API_BASE_URL + "/public/")) {
+      const token = await accessToken();
+      if (token) headers.set("Authorization", "Bearer " + token);
+    }
     const response = await fetch(url, {
       credentials: "include",
       ...requestOptions,
@@ -227,6 +237,9 @@ async function fetchWithTimeout(url: string, options: RequestInit & { timeout?: 
       signal: requestOptions.signal ?? controller.signal,
     });
     clearTimeout(id);
+    if (headers.has("Authorization") && requestOptions.method && requestOptions.method !== "GET" && !url.endsWith("/query")) {
+      window.dispatchEvent(new Event("conceptgraph:usage"));
+    }
     if (!response.ok) {
       if (response.status === 401 && !url.includes("/auth/session")) {
         window.dispatchEvent(new Event("conceptgraph:session-expired"));
@@ -264,9 +277,16 @@ export async function fetchJson<T>(url: string, options: RequestInit & { timeout
   return response.json() as Promise<T>;
 }
 
+export async function privatePreview(url: string, signal: AbortSignal) {
+  const response = await fetchWithTimeout(url, { signal, cache: "no-store" });
+  return URL.createObjectURL(new Blob([await response.arrayBuffer()], { type: "application/pdf" }));
+}
+
 export interface AuthSessionStatus {
   enabled: boolean;
   authenticated: boolean;
+  supabase_url?: string;
+  publishable_key?: string;
   expires_in_seconds: number | null;
 }
 
@@ -330,7 +350,11 @@ export async function sendQuery(
     timeout: 60000,
     signal: typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(60000) : undefined,
   });
-  return progress ? readQueryStream(response, progress) : response.json();
+  try {
+    return await (progress ? readQueryStream(response, progress) : response.json());
+  } finally {
+    window.dispatchEvent(new Event("conceptgraph:usage"));
+  }
 }
 
 export async function getProviderStatus(): Promise<ProviderStatusResponse> {

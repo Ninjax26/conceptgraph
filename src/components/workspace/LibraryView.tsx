@@ -73,7 +73,7 @@ export function LibraryView(props: LibraryViewProps): JSX.Element {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[26px] font-semibold tracking-[-0.02em]">Library</h1>
-          <p className="mt-1 text-sm text-ink-secondary">Documents in the shared workspace. Search and graph readiness are tracked separately.</p>
+          <p className="mt-1 text-sm text-ink-secondary">Documents in this workspace. Search and graph readiness are tracked separately.</p>
         </div>
         <div className="flex items-center gap-2">
           <button type="button" className="icon-btn tooltip" data-tip="Refresh" aria-label="Refresh documents" onClick={onRefresh} disabled={isRefreshing}>

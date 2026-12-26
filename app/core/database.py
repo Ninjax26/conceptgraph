@@ -5,6 +5,7 @@ from pathlib import Path
 import time
 import uuid
 
+from fastapi import HTTPException, Request
 from neo4j import AsyncDriver, AsyncGraphDatabase
 from qdrant_client import QdrantClient
 from sqlalchemy.ext.asyncio import (
@@ -18,6 +19,7 @@ from sqlalchemy.exc import DisconnectionError
 
 from app.core.config import settings
 from app.models.document_upload import Base
+from app.services.workspaces import scope_session
 
 
 @dataclass(slots=True)
@@ -83,8 +85,12 @@ qdrant_client: QdrantClient = QdrantClient(
 )
 
 
-async def get_postgres_session() -> AsyncGenerator[AsyncSession, None]:
+async def get_postgres_session(request: Request) -> AsyncGenerator[AsyncSession, None]:
     async with AsyncSessionLocal() as session:
+        workspace = getattr(request.state, "workspace", None)
+        if settings.supabase_url and not workspace:
+            raise HTTPException(401, "Sign in to your workspace.")
+        scope_session(session, workspace)
         yield session
 
 

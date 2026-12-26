@@ -12,3 +12,4 @@ boto3==1.43.81
 pymupdf==1.28.2
 groq==1.7.0
 httpx==0.28.1
+PyJWT[crypto]==2.15.1

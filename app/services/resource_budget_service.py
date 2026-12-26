@@ -59,7 +59,7 @@ class ResourceBudgetService:
         )
         if exclude_upload_id is not None:
             query = query.where(DocumentUpload.upload_id != exclude_upload_id)
-        row = (await session.execute(query)).one()
+        row = (await session.execute(query.execution_options(installation_totals=True))).one()
         return ResourceUsage(*(int(value) for value in row))
 
     def check(self, usage, *, pages, chunks, source_bytes, new_document=True):

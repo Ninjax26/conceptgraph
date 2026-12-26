@@ -92,7 +92,7 @@ export default function SampleExplorer(): JSX.Element {
           </li>
         ))}
       </ul>
-      <p className="mt-2 px-2.5 text-[11.5px] leading-5 text-ink-muted">Public fixtures. Uploading them in the reviewer workspace uses the shared live quota.</p>
+      <p className="mt-2 px-2.5 text-[11.5px] leading-5 text-ink-muted">Public fixtures. Uploading them in your workspace uses live quota.</p>
     </div>
   ) : null;
 

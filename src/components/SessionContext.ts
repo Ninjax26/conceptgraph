@@ -1,7 +1,12 @@
 import { createContext, useContext } from "react";
 
+type Counts = Record<"documents" | "courses" | "source_bytes" | "questions" | "uploads" | "pending", number>;
+export type Usage = { used: Counts; limits: Counts };
+
 export interface ReviewerSession {
-  /** True when the API requires a reviewer access code. */
+  usage?: Usage;
+  email?: string;
+  /** True when the API requires a verified session. */
   protectionEnabled: boolean;
   endSession: () => void;
 }

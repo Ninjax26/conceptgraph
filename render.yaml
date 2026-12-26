@@ -95,8 +95,21 @@ services:
         value: "false"
       - key: ALLOWED_ORIGINS
         sync: false
-      - key: DEMO_ACCESS_TOKEN
+      # For private accounts set both values on the existing API service.
+      - key: SUPABASE_URL
         sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: PERSONAL_QUESTIONS_PER_DAY
+        value: "10"
+      - key: PERSONAL_UPLOADS_PER_DAY
+        value: "2"
+      - key: PERSONAL_DOCUMENTS
+        value: "5"
+      - key: PERSONAL_COURSES
+        value: "3"
+      - key: PERSONAL_STORAGE_MB
+        value: "50"
       - key: AUTH_COOKIE_SECURE
         value: "true"
       - key: AUTH_COOKIE_SAMESITE

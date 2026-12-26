@@ -1,12 +1,14 @@
 from dataclasses import dataclass
 from datetime import datetime
-from uuid import NAMESPACE_URL, uuid5
+from hashlib import sha256
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.processing import GraphStatus, ProcessingStage, assess_graph_status, normalize_course_name
-from app.models.document_upload import Course, DocumentUpload
+from app.models.document_upload import Course, DocumentUpload, WorkspaceCourse
+from app.services.workspaces import owner
 from app.services.upload_service import UploadService
 
 
@@ -29,6 +31,8 @@ class ReadyCourseContext:
 
     @property
     def graph_course_ids(self) -> list[str]:
+        if str(getattr(self.course, "normalized_name", "")).startswith("private:"):
+            return [self.course.id]
         aliases = {self.course.id, self.course.display_name}
         aliases.update(document.course_id for document in self.documents)
         return sorted(aliases)
@@ -55,6 +59,13 @@ class CourseSummary:
     last_updated_at: datetime | None
     historical_records: int
     duplicate_records: int
+
+
+def name_key(session, normalized):
+    workspace = owner(session)
+    if workspace:
+        return "private:" + sha256(f"{workspace}:{normalized}".encode()).hexdigest()
+    return normalized
 
 
 class CourseService:
@@ -134,12 +145,15 @@ class CourseService:
         if existing is not None:
             return existing
         course = Course(
-            id=str(uuid5(NAMESPACE_URL, f"conceptgraph:course:{normalized}")),
-            normalized_name=normalized,
+            id=str(uuid4()) if owner(session) else str(uuid5(NAMESPACE_URL, f"conceptgraph:course:{normalized}")),
+            normalized_name=name_key(session, normalized),
             display_name=name.strip().upper(),
         )
         session.add(course)
         await session.flush()
+        if owner(session):
+            session.add(WorkspaceCourse(course_id=course.id, workspace=owner(session)))
+            await session.flush()
         return course
 
     async def resolve(
@@ -152,7 +166,7 @@ class CourseService:
         normalized = normalize_course_name(name_or_id)
         result = await session.execute(
             select(Course).where(
-                (Course.id == name_or_id.strip()) | (Course.normalized_name == normalized)
+                (Course.id == name_or_id.strip()) | (Course.normalized_name == name_key(session, normalized))
             )
         )
         course = result.scalar_one_or_none()

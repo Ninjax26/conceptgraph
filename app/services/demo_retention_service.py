@@ -56,7 +56,8 @@ class DemoRetentionService:
             self._task = None
 
     async def cleanup_once(self, *, now: datetime | None = None) -> int:
-        if not self.config.require_upload_auth:
+        # Preserve all legacy files for the operator during account migration.
+        if self.config.supabase_url or not self.config.require_upload_auth:
             return 0
         current_time = now or datetime.now(timezone.utc)
         cutoff = current_time - timedelta(days=self.config.demo_upload_retention_days)
