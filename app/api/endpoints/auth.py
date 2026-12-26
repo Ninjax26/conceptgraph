@@ -3,6 +3,7 @@ from fastapi import Depends, APIRouter, HTTPException, Request, Response, status
 
 from app.core.identity import verified_workspace
 from app.core.database import get_postgres_session
+from app.services.account_service import delete_workspace
 from app.services.workspaces import limits, usage
 from app.core.client_ip import client_ip
 from app.core.config import settings
@@ -96,6 +97,13 @@ async def get_session(request: Request, response: Response) -> AuthSessionRespon
 @router.get("/usage")
 async def account_usage(db=Depends(get_postgres_session)):
     return await usage(db)
+
+
+@router.delete("/account")
+async def delete_account(db=Depends(get_postgres_session)) -> dict[str, int]:
+    """Delete the caller's library. The browser then removes the Supabase sign-in record."""
+    from app.services.demo_retention_service import demo_retention_service
+    return await delete_workspace(db, demo_retention_service._delete_upload)
 
 
 @router.delete("/session", status_code=status.HTTP_204_NO_CONTENT)

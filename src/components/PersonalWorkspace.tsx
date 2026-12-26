@@ -1,10 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
+import { DeletedScreen, type DeletionOutcome } from "@/components/account/DeletedScreen";
 import { SignInScreen, type Notice, type SignInPhase } from "@/components/account/SignInScreen";
 import { untilReset } from "@/lib/usage";
-import { account } from "@/services/account";
-import { API_BASE_URL, fetchJson } from "@/services/api";
+import { account, deleteSignInRecord } from "@/services/account";
+import { API_BASE_URL, deleteLibrary, fetchJson } from "@/services/api";
 import { SessionContext, type Usage } from "./SessionContext";
+
+/** Forget this tab's tokens, even if the identity service cannot be reached. */
+async function clearSession(url: string, publishableKey: string) {
+  try {
+    await (await account(url, publishableKey)).auth.signOut({ scope: "local" });
+  } finally {
+    const prefix = "sb-" + new URL(url).hostname.split(".")[0] + "-auth-token";
+    for (const key of Object.keys(sessionStorage)) if (key.startsWith(prefix)) sessionStorage.removeItem(key);
+  }
+}
 
 export default function PersonalWorkspace({ url, publishableKey, limits, children }: {
   url: string; publishableKey: string; limits?: Usage["limits"]; children: ReactNode;
@@ -15,6 +26,8 @@ export default function PersonalWorkspace({ url, publishableKey, limits, childre
   const [notice, setNotice] = useState<Notice | null>(null);
   const [attempt, setAttempt] = useState(0);
   const expiredRef = useRef(false);
+  const [deleted, setDeleted] = useState<DeletionOutcome | null>(null);
+  const userId = useRef("");
 
   useEffect(() => {
     let active = true;
@@ -58,6 +71,7 @@ export default function PersonalWorkspace({ url, publishableKey, limits, childre
       const params = new URLSearchParams(location.search);
       if (data.session) {
         const { user_metadata: metadata, email } = data.session.user;
+        userId.current = data.session.user.id;
         setProfile({ name: String(metadata?.full_name ?? metadata?.name ?? ""), email: email ?? "" });
         try {
           await refresh();
@@ -109,16 +123,42 @@ export default function PersonalWorkspace({ url, publishableKey, limits, childre
     setUsage(undefined);
     setPhase("checking");
     try {
-      await (await account(url, publishableKey)).auth.signOut({ scope: "local" });
+      await clearSession(url, publishableKey);
     } finally {
-      const prefix = "sb-" + new URL(url).hostname.split(".")[0] + "-auth-token";
-      for (const key of Object.keys(sessionStorage)) if (key.startsWith(prefix)) sessionStorage.removeItem(key);
       location.replace("/");
     }
   }, [url, publishableKey]);
 
-  const session = useMemo(() => ({ protectionEnabled: true, ...profile, usage, endSession: () => void signOut() }), [profile, usage, signOut]);
+  // Another tab of the same account would otherwise keep working until its token expires.
+  useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return undefined;
+    const channel = new BroadcastChannel("conceptgraph-account");
+    channel.onmessage = (event: MessageEvent<{ deleted?: string }>) => {
+      if (event.data?.deleted && event.data.deleted === userId.current) void clearSession(url, publishableKey).finally(() => location.replace("/"));
+    };
+    return () => channel.close();
+  }, [url, publishableKey]);
 
+  const deleteAccount = useCallback(async () => {
+    // Library first: it needs the session that removing the sign-in record ends.
+    const { remaining } = await deleteLibrary();
+    const signIn = await deleteSignInRecord(url, publishableKey);
+    // The listener above also hears this tab, which should stay to show the result.
+    const id = userId.current;
+    userId.current = "";
+    if (typeof BroadcastChannel !== "undefined") {
+      const channel = new BroadcastChannel("conceptgraph-account");
+      channel.postMessage({ deleted: id });
+      channel.close();
+    }
+    await clearSession(url, publishableKey).catch(() => undefined);
+    setDeleted({ remaining, signIn });
+    setUsage(undefined);
+  }, [url, publishableKey]);
+
+  const session = useMemo(() => ({ protectionEnabled: true, ...profile, usage, endSession: () => void signOut(), deleteAccount }), [profile, usage, signOut, deleteAccount]);
+
+  if (deleted) return <DeletedScreen outcome={deleted} />;
   if (usage) return <SessionContext.Provider value={session}>{children}</SessionContext.Provider>;
   return (
     <SignInScreen

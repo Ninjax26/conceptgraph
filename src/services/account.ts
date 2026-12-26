@@ -12,6 +12,19 @@ export function account(url: string, key: string) {
   );
 }
 
+export type SignInRecord = "deleted" | "too-new" | "kept";
+
+/** Needs supabase/delete_own_account.sql installed in the sign-in project. */
+export async function deleteSignInRecord(url: string, key: string): Promise<SignInRecord> {
+  try {
+    const { data, error } = await (await account(url, key)).rpc("delete_own_account");
+    if (error) return "kept";
+    return data === true ? "deleted" : "too-new";
+  } catch {
+    return "kept";
+  }
+}
+
 export async function accessToken() {
   if (!client) return null;
   const { data, error } = await (await client).auth.getSession();

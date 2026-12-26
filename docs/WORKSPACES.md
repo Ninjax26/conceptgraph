@@ -11,6 +11,14 @@ The prepared sample at `/sample` is public. It uses bundled PDFs and saved answe
 5. In production keep `REQUIRE_UPLOAD_AUTH=true`, `STRICT_STARTUP_VALIDATION=true`, `SHARED_PROVIDER_LIMITS_ENABLED=true`, private object storage and an explicit `ALLOWED_ORIGINS` list. Remove `DEMO_ACCESS_TOKEN` in the same configuration change. With Supabase enabled, the API ignores legacy credentials and rejects code exchanges. With neither auth method configured, the non-strict local development configuration can allow anonymous shared access. Never expose that configuration.
 6. Install the updated dependencies using `pip install -r requirements.txt` in the project's virtual environment and `npm ci`. Run the existing API and frontend. Verify Google sign-in at `/dashboard` with two accounts before opening registration. Confirm that signing out returns to the home page and the sample works in a signed-out browser.
 
+7. Open the Supabase SQL editor and run [`supabase/delete_own_account.sql`](../supabase/delete_own_account.sql) once. Without it, Delete account still removes the library but leaves the name and email in Supabase, and tells the person so.
+
+## Account deletion
+
+`DELETE /api/v1/auth/account` marks every PDF for removal in one transaction, then removes each from Qdrant, Neo4j, object storage and PostgreSQL. After the first commit nothing is searchable or viewable. If cleanup is interrupted, the worker's sweep resumes it at startup and every `DEMO_CLEANUP_INTERVAL_SECONDS` (six hours). It is refused while a PDF is processing.
+
+The browser then calls `delete_own_account()` in Supabase, which can delete only the caller. Accounts under 24 hours old keep their sign-in record, because a new identity would get new daily limits. Kept afterwards: hashed workspace usage counts for up to 30 days, and internal document IDs and hashes that block late writes. Provider logs and backups follow their own policies.
+
 ## Ownership and limits
 
 The API validates the signed issuer, audience, expiration, role, Google provider and subject. The issuer and subject determine the personal workspace. Keep the project URL stable. Changing projects creates a different identity. Sessions use the browser tab's session storage. Closing the tab can require another sign-in. Local sign-out clears that session. Already issued access tokens can remain valid until expiration.

@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings, settings
 from app.core.blocking import run_blocking_safely
 from app.core.database import AsyncSessionLocal
+from app.services.account_service import purge_old_usage
 from app.services.course_service import CourseService
 from app.services.document_processing_service import document_processing_service
 from app.services.graph_continuation_service import GraphContinuationService
@@ -196,6 +197,13 @@ class DemoRetentionService:
                 raise
             except Exception:
                 logger.exception("Deleted graph publication discovery failed")
+            try:
+                async with AsyncSessionLocal() as session:
+                    await purge_old_usage(session)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("Old usage cleanup failed")
             try:
                 await self.cleanup_deleted_vectors_once()
             except asyncio.CancelledError:

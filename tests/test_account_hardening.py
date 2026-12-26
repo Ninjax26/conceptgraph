@@ -28,7 +28,7 @@ PUBLIC_ROUTES = {
     ("GET", "/public/sample"), ("GET", "/public/sample/uploads/{upload_id}/preview"),
 }
 CALLER_ONLY = {  # Take no identifier; must return only the caller's records.
-    ("GET", "/auth/usage"), ("DELETE", "/auth/session"), ("GET", "/ingest/uploads"), ("GET", "/ingest/uploads/page"),
+    ("GET", "/auth/usage"), ("DELETE", "/auth/session"), ("DELETE", "/auth/account"), ("GET", "/ingest/uploads"), ("GET", "/ingest/uploads/page"),
     ("GET", "/ingest/courses"), ("GET", "/ingest/resources"), ("GET", "/providers/status"),
     ("POST", "/ingest/upload"),
 }
@@ -239,6 +239,68 @@ class IsolationMatrixTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual((used["pages"], used["uploads"], used["documents"]), (4, 1, 1))
                 self.assertEqual((await self.upload(http, self.b, pages=5)).status_code, 202)
         self.assertEqual(len(self.objects), 2)
+
+    async def test_account_deletion_removes_only_the_callers_data(self):
+        from app.api.endpoints import ingest
+        from app.models.document_upload import Course, WorkspaceUsage
+        from app.services.demo_retention_service import demo_retention_service
+        cleaned = AsyncMock()
+        for target, field, value in [
+            (demo_retention_service.storage, "delete", lambda key: self.objects.pop(key)),
+            (ingest.document_processing_service.ingestion_service, "cleanup_upload", cleaned),
+            (settings, "graph_projection_fencing_enabled", False),
+        ]:
+            self.enterContext(patch.object(target, field, value))
+        async with client() as http:
+            mine = [(await self.upload(http, self.a, label="one")).json()]
+            busy = await http.delete("auth/account", headers=self.a)
+            self.assertEqual(busy.status_code, 409)  # Still processing: nothing may change.
+            self.assertEqual((await http.get("auth/usage", headers=self.a)).json()["used"]["documents"], 1)
+            await self.ready()
+            mine.append((await self.upload(http, self.a, name="Second", label="two")).json())
+            await self.ready()
+            other = (await self.upload(http, self.b, label="other")).json()
+            await self.ready()
+            workspace = await verified_workspace(self.a["Authorization"])
+            async with self.sessions() as db:
+                db.add(WorkspaceUsage(workspace=workspace, day="2020-01-01", questions=4, uploads=1))
+                await db.commit()
+
+            # First attempt: storage fails for one document.
+            failing = mine[0]["upload_id"]
+            cleaned.side_effect = lambda upload_id, *a, **k: (_ for _ in ()).throw(ConnectionError()) if upload_id == failing else None
+            first = await http.delete("auth/account", headers=self.a)
+            self.assertEqual((first.status_code, first.json()), (200, {"removed": 1, "remaining": 1}))
+            self.assertEqual((await http.get(f"ingest/uploads/{failing}/preview", headers=self.a)).status_code, 409)
+            question = await http.post("query", headers=self.a, json={"course_id": mine[0]["course_id"], "question": "What?"})
+            self.assertEqual(question.status_code, 409)
+
+            # The background sweep finishes it without the account.
+            cleaned.side_effect = None
+            with patch("app.services.demo_retention_service.AsyncSessionLocal", self.sessions):
+                self.assertEqual(await demo_retention_service.resume_pending_deletions_once(), 1)
+            again = await http.delete("auth/account", headers=self.a)
+            self.assertEqual(again.json(), {"removed": 0, "remaining": 0})
+
+            used = (await http.get("auth/usage", headers=self.a)).json()["used"]
+            self.assertEqual((used["documents"], used["courses"], used["uploads"]), (0, 0, 2))  # Limits do not reset.
+            self.assertEqual((await http.get(f"ingest/uploads/{other['upload_id']}/preview", headers=self.b)).status_code, 200)
+            async with self.sessions() as db:
+                self.assertEqual([r.upload_id for r in (await db.scalars(select(DocumentUpload))).all()], [other["upload_id"]])
+                self.assertEqual([c.id for c in (await db.scalars(select(Course))).all()], [other["course_id"]])
+                days = (await db.scalars(select(WorkspaceUsage.day).where(WorkspaceUsage.workspace == workspace))).all()
+                self.assertNotIn("2020-01-01", days)
+            self.assertEqual(len(self.objects), 1)
+
+    async def test_old_usage_is_purged(self):
+        from app.models.document_upload import WorkspaceUsage
+        from app.services.account_service import purge_old_usage
+        from app.services.workspaces import today
+        async with self.sessions() as db:
+            db.add_all([WorkspaceUsage(workspace="w", day=day) for day in ("2020-01-01", today())])
+            await db.commit()
+            self.assertEqual(await purge_old_usage(db), 1)
+            self.assertEqual((await db.scalars(select(WorkspaceUsage.day))).all(), [today()])
 
     async def test_refusals_are_free_up_to_a_daily_cap(self):
         async def evidence(request, service, context, progress):

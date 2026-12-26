@@ -497,6 +497,12 @@ export async function retryUpload(uploadId: string): Promise<IngestResponse> {
   );
 }
 
+/** Deletes every PDF in the caller's library and everything derived from them. */
+export async function deleteLibrary(): Promise<{ removed: number; remaining: number }> {
+  const response = await fetchWithTimeout(`${API_BASE_URL}/auth/account`, { method: "DELETE", timeout: 120000 });
+  return response.json();
+}
+
 export async function removeUpload(uploadId: string): Promise<void> {
   await fetchWithTimeout(`${API_BASE_URL}/ingest/uploads/${uploadId}`, {
     method: "DELETE",

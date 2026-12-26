@@ -11,6 +11,8 @@ export interface ReviewerSession {
   /** True when the API requires a verified session. */
   protectionEnabled: boolean;
   endSession: () => void;
+  /** Deletes the library and the sign-in record, then leaves the workspace. Rejects if nothing was deleted. */
+  deleteAccount?: () => Promise<void>;
 }
 
 export const SessionContext = createContext<ReviewerSession>({ protectionEnabled: false, endSession: () => undefined });
