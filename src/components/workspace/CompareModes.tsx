@@ -22,16 +22,19 @@ export function CompareModes({ question, courseId, existing }: {
   courseId: string;
   existing: { mode: RetrievalMode; result: QueryResponse } | null;
 }): JSX.Element | null {
-  const [columns, setColumns] = useState<Record<RetrievalMode, Column>>(() => initial(existing));
+  // Session refreshes recreate the wrapper without changing the answer.
+  const existingMode = existing?.mode;
+  const existingResult = existing?.result;
+  const [columns, setColumns] = useState<Record<RetrievalMode, Column>>(() => initial(existingMode, existingResult));
   const [running, setRunning] = useState(false);
   const version = useRef(0);
   const { usage } = useReviewerSession();
 
   useEffect(() => {
     version.current += 1;
-    setColumns(initial(existing));
+    setColumns(initial(existingMode, existingResult));
     setRunning(false);
-  }, [question, courseId, existing]);
+  }, [question, courseId, existingMode, existingResult]);
 
   if (!question || !courseId) return null;
   const pending = MODES.filter((mode) => columns[mode].status !== "done");
@@ -132,9 +135,9 @@ export function CompareModes({ question, courseId, existing }: {
   );
 }
 
-function initial(existing: { mode: RetrievalMode; result: QueryResponse } | null): Record<RetrievalMode, Column> {
+function initial(mode?: RetrievalMode, result?: QueryResponse): Record<RetrievalMode, Column> {
   const columns = { vector_only: { status: "idle" }, one_hop: { status: "idle" }, two_hop: { status: "idle" } } as Record<RetrievalMode, Column>;
-  if (existing) columns[existing.mode] = { status: "done", result: existing.result };
+  if (mode && result) columns[mode] = { status: "done", result };
   return columns;
 }
 

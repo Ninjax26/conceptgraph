@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "test:frontend": "node --test tests/retrieval_status.test.mjs tests/citations.test.mjs tests/query_stream.test.mjs tests/usage.test.mjs tests/math.test.mjs tests/sample_claims.test.mjs",
+    "test:frontend": "node --test tests/retrieval_status.test.mjs tests/citations.test.mjs tests/query_stream.test.mjs tests/usage.test.mjs tests/math.test.mjs tests/sample_claims.test.mjs tests/compare_modes.test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -32,6 +32,7 @@
     "@vitejs/plugin-react": "^5.0.0",
     "autoprefixer": "^10.4.20",
     "postcss": "^8.4.49",
+    "react-test-renderer": "^18.3.1",
     "tailwindcss": "^3.4.15",
     "typescript": "^5.6.3",
     "vite": "^5.4.11"
