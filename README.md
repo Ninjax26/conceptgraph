@@ -4,9 +4,18 @@
 
 [Live app](https://conceptgraph-frontend.onrender.com/) · [No-login preview](https://conceptgraph-frontend.onrender.com/sample) · [API readiness](https://conceptgraph-api.onrender.com/api/v1/ready) · [CI](https://github.com/Ninjax26/conceptgraph/actions/workflows/ci.yml) · [Docs](docs/README.md)
 
-[![Play the ConceptGraph demo](public/dashboard-preview.webp)](https://conceptgraph-frontend.onrender.com/workspace-demo.mp4)
+## Workspace demo
 
-[Watch the 20-second demo](https://conceptgraph-frontend.onrender.com/workspace-demo.mp4)
+Follow an answer about Transformer encoders back to page 3 of the paper, then compare the sources retrieved by vector search, one-hop expansion, and two-hop expansion.
+
+<!-- torinao:workspace -->
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/shots/workspace-dark.webp">
+  <img src="docs/shots/workspace-light.webp" alt="ConceptGraph opens a cited PDF page, shows the encoder concept map, and compares sources across three retrieval modes." width="900">
+</picture>
+<!-- /torinao -->
+
+*26 seconds · Recorded with [Torinao](https://github.com/Ninjax26/torinao) · [Light film](docs/shots/workspace-light.webp) · [Dark film](docs/shots/workspace-dark.webp)*
 
 > The [public sample](https://conceptgraph-frontend.onrender.com/sample) works without login or AI quota. [Configure Google sign-in](docs/WORKSPACES.md) to give each account a private library and individual usage limits. The free-tier API can take about 30 seconds to wake.
 
