@@ -17,13 +17,14 @@ from groq import (
 
 from app.core.config import settings
 from app.core.exceptions import (
+    LLMProviderTruncatedResponseError,
     LLMConfigurationError,
     LLMProviderRateLimitError,
     LLMProviderRequestError,
     LLMProviderUnavailableError,
 )
 from app.services.answer_contract import (
-    REFUSAL_TEXT, answer_contract_error, normalize_citation_labels,
+    REFUSAL_TEXT, answer_contract_error, normalize_citation_labels, plain_numbers,
     repair_figure_citations, unverified_detail_reason,
 )
 from app.services.retrieval_candidates import EVIDENCE_PASSAGE_LIMIT
@@ -119,7 +120,7 @@ class SynthesisService:
                 )
                 provider_circuit_breaker.record_success("gemini")
                 return GenerationResult(answer, "gemini")
-            except InvalidAnswerError:
+            except (InvalidAnswerError, LLMProviderTruncatedResponseError):
                 provider_metrics.record_evidence_fallback()
                 return GenerationResult(self._grounded_evidence_fallback(sources), "evidence_fallback", True, "InvalidAnswerError")
             except Exception as exc:
@@ -141,7 +142,10 @@ class SynthesisService:
                 )
                 provider_circuit_breaker.record_success("cerebras")
                 return GenerationResult(answer, "cerebras")
-            except (LLMProviderRateLimitError, LLMProviderUnavailableError, InvalidAnswerError) as exc:
+            except (InvalidAnswerError, LLMProviderTruncatedResponseError):
+                provider_metrics.record_evidence_fallback()
+                return GenerationResult(self._grounded_evidence_fallback(sources), "evidence_fallback", True, "InvalidAnswerError")
+            except (LLMProviderRateLimitError, LLMProviderUnavailableError) as exc:
                 provider_circuit_breaker.block(
                     "cerebras", settings.llm_failover_cooldown_seconds, exc
                 )
@@ -208,9 +212,8 @@ class SynthesisService:
                         remaining = headers.get(f"x-ratelimit-remaining-{kind}")
                         if remaining and remaining.isdecimal() and len(remaining) <= 12:
                             record(f"groq_remaining_{kind}", int(remaining))
-                provider_circuit_breaker.block(
-                    "groq", settings.llm_failover_cooldown_seconds, exc
-                )
+                if not isinstance(exc, InvalidAnswerError):
+                    provider_circuit_breaker.block("groq", settings.llm_failover_cooldown_seconds, exc)
                 logger.warning(
                     "Groq answer synthesis is temporarily unavailable; trying backup providers"
                 )
@@ -219,39 +222,28 @@ class SynthesisService:
         else:
             primary_failure = "NotConfigured"
 
-        if cerebras_service.configured and not settings.gemini_api_key and provider_circuit_breaker.is_available("cerebras"):
+        # Model output errors apply to a single question. Only service failures
+        # should remove a provider from rotation for subsequent questions.
+        for provider, configured, generate in (
+            ("gemini", settings.gemini_api_key, self._synthesize_with_gemini),
+            ("cerebras", cerebras_service.configured, self._synthesize_with_cerebras),
+        ):
+            if not configured or not provider_circuit_breaker.is_available(provider):
+                continue
             try:
                 answer = await observe_provider_call(
-                    "cerebras",
-                    "answer_synthesis",
-                    lambda: self._validate_answer(self._synthesize_with_cerebras(question, graph_context, sources), question, sources),
-                    input_characters=self._prompt_character_count(question, graph_context, sources, provider="cerebras"),
+                    provider, "answer_synthesis",
+                    lambda fn=generate: self._validate_answer(fn(question, graph_context, sources), question, sources),
+                    input_characters=self._prompt_character_count(question, graph_context, sources, provider=provider),
                     failover=True,
                 )
-                provider_circuit_breaker.record_success("cerebras")
-                return GenerationResult(answer, "cerebras", True, primary_failure)
-            except (LLMProviderRateLimitError, LLMProviderUnavailableError) as exc:
-                provider_circuit_breaker.block(
-                    "cerebras", settings.llm_failover_cooldown_seconds, exc
-                )
-                logger.warning("Cerebras answer synthesis is temporarily unavailable")
-            except (LLMConfigurationError, LLMProviderRequestError) as exc:
-                logger.warning("Cerebras answer failover is misconfigured: %s", exc)
-
-        if settings.gemini_api_key and provider_circuit_breaker.is_available("gemini"):
-            try:
-                answer = await observe_provider_call(
-                    "gemini",
-                    "answer_synthesis",
-                    lambda: self._validate_answer(self._synthesize_with_gemini(question, graph_context, sources), question, sources),
-                    input_characters=self._prompt_character_count(question, graph_context, sources, provider="gemini"),
-                    failover=True,
-                )
-                provider_circuit_breaker.record_success("gemini")
-                return GenerationResult(answer, "gemini", True, primary_failure)
+                provider_circuit_breaker.record_success(provider)
+                return GenerationResult(answer, provider, True, primary_failure)
+            except (InvalidAnswerError, LLMProviderTruncatedResponseError, LLMConfigurationError, LLMProviderRequestError) as exc:
+                logger.warning("%s rejected answer request or output (%s)", provider, type(exc).__name__)
             except Exception as exc:
-                provider_circuit_breaker.block("gemini", settings.llm_failover_cooldown_seconds, exc)
-                logger.warning("Gemini answer synthesis is unavailable; returning retrieved evidence")
+                provider_circuit_breaker.block(provider, settings.llm_failover_cooldown_seconds, exc)
+                logger.warning("%s synthesis unavailable (%s)", provider, type(exc).__name__)
 
         logger.warning(
             "All answer synthesis providers are unavailable; returning retrieved evidence"
@@ -267,7 +259,7 @@ class SynthesisService:
     @staticmethod
     def _validate_answer(answer: str, question: str, sources: list[dict[str, Any]] | None = None) -> str:
         if isinstance(answer, str):
-            answer = normalize_citation_labels(answer)
+            answer = plain_numbers(normalize_citation_labels(answer))
         error = answer_contract_error(answer, question, sources)
         if error is not None:
             raise InvalidAnswerError(error)
@@ -296,6 +288,8 @@ class SynthesisService:
         if usage is not None:
             record_provider_usage(getattr(usage, "prompt_tokens", None), getattr(usage, "completion_tokens", None),
                                   getattr(usage, "total_tokens", None))
+        if not completion.choices or getattr(completion.choices[0], "finish_reason", None) == "length":
+            raise InvalidAnswerError("Groq returned an incomplete answer.")
         return completion.choices[0].message.content or ""
 
     def _synthesize_with_cerebras(
@@ -312,7 +306,7 @@ class SynthesisService:
                     "content": self._user_prompt(question, graph_context, sources),
                 },
             ],
-            max_tokens=1_200,
+            max_tokens=1_200, require_complete=True,
         )
 
     @staticmethod
@@ -357,7 +351,7 @@ class SynthesisService:
                 self._system_prompt(),
                 self._user_prompt(question, graph_context, sources),
             ],
-            max_output_tokens=1_200,
+            max_output_tokens=1_200, require_complete=True,
         )
 
     def _prompt_character_count(

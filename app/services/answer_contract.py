@@ -16,6 +16,14 @@ _CITATION_GROUP = re.compile(r"(?:\[Source\s+\d+(?:,\s*p\.\s*\d+)?\][^\S\n]*)+",
 _TYPOGRAPHIC_LABEL = re.compile(r"【Source[^】\n]*】", re.I)
 
 
+_SPACED_THOUSANDS = re.compile(r"(?<![\d.,])\d{1,3}(?:[\u00a0\u2009\u202f]\d{3})+(?![\d])")
+
+
+def plain_numbers(answer: str) -> str:
+    """Write 21 000 with thin or no-break spaces as 21,000, so that it is one number here and on the page."""
+    return _SPACED_THOUSANDS.sub(lambda match: re.sub(r"[\u00a0\u2009\u202f]", ",", match[0]), answer)
+
+
 def normalize_citation_labels(answer: str) -> str:
     """Canonicalize complete typographic labels, preserving prose and escapes."""
     def replace(token):
@@ -78,6 +86,9 @@ def answer_contract_error(answer: str, question: str, sources: list[dict[str, An
     body = normalize(_REFERENCE.sub("", answer))
     if not body:
         return "The provider returned only citations."
+    prose = _REFERENCE.sub("", answer).rstrip()
+    if re.search(r"(?:[=+×÷]|\b(?:and|because|with|of|the))\s*$", prose, re.I) or prose.count("(") > prose.count(")"):
+        return "The provider returned an unfinished statement."
     if body == normalize(question):
         return "The provider returned only the question with citations."
     return None
@@ -108,7 +119,7 @@ def _canonical_figure(value: str) -> str:
     value = value.removeprefix("-")
     if value.startswith("."):
         value = "0" + value
-    value = value.replace(",", "") if re.fullmatch(r"\d{1,3}(?:,\d{3})+", value) else value
+    value = value.replace(",", "") if re.fullmatch(r"\d{1,3}(?:,\d{3})+|\d{1,3}(?:,\d{2})*,\d{3}", value) else value
     return sign + (value.rstrip("0").rstrip(".") if "." in value else value)
 
 
@@ -136,6 +147,11 @@ def _measurements(text: str) -> set[tuple[str, str]]:
     return {(_canonical_figure(match["amount"]),
              match["unit"].casefold().removesuffix("s"))
             for match in _UNIT.finditer(text)}
+
+
+def _stated_measurements(texts) -> set[tuple[str, str]]:
+    """Measurements on the pages. "25 percent" there supports "25%" in an answer."""
+    return set().union(*(_measurements(re.sub(r"\s*\bper\s?cent\b", "%", text, flags=re.I)) for text in texts))
 
 
 # Limit comparison checks to explicit equipment labels or part numbers and one
@@ -235,7 +251,7 @@ def unverified_detail_reason(answer: str, question: str, sources: list[dict[str,
         unsupported = re.fullmatch(r"\W*(?:error\s+)?\d+\s+is\s+not\s+(?:covered|documented|specified)\W*", claim, re.I)
         if unverified_figures(claim, question if unsupported else "", cited):
             return "figure_not_in_citation"
-        if _measurements(claim) - set().union(*(_measurements(text) for text in cited)):
+        if _measurements(claim) - _stated_measurements(cited):
             return "measurement_not_in_citation"
         if requested:
             assignments = _assigned_values(claim, units)
@@ -280,7 +296,7 @@ def repair_figure_citations(answer: str, question: str, sources: list[dict[str, 
         cited = [passages[i - 1] for i in cited_indices if 1 <= i <= len(passages)]
         missing = unverified_figures(claim, question if allow_question else "", cited)
         missing |= {amount for amount, unit in _measurements(claim)
-                    if (amount, unit) not in set().union(*(_measurements(text) for text in cited))}
+                    if (amount, unit) not in _stated_measurements(cited)}
         added: list[int] = []
         for figure in sorted(missing):
             holders = [i for i in range(1, len(passages) + 1)
