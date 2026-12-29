@@ -8,6 +8,7 @@ from app.services.provider_metrics import record_provider_usage
 from app.services.provider_failover import retry_after_seconds
 from app.core.exceptions import (
     LLMConfigurationError,
+    LLMProviderTruncatedResponseError,
     LLMProviderRateLimitError,
     LLMProviderRequestError,
     LLMProviderUnavailableError,
@@ -30,6 +31,7 @@ class CerebrasService:
         *,
         response_format: dict[str, Any] | None = None,
         max_tokens: int = 1_000,
+        require_complete: bool = False,
     ) -> str:
         api_key = settings.cerebras_api_key_value
         if not api_key:
@@ -94,7 +96,10 @@ class CerebrasService:
             if isinstance(usage, dict):
                 record_provider_usage(usage.get("prompt_tokens"), usage.get("completion_tokens"),
                                       usage.get("total_tokens"))
-            content = body["choices"][0]["message"]["content"]
+            choice = body["choices"][0]
+            if require_complete and choice.get("finish_reason") == "length":
+                raise LLMProviderTruncatedResponseError("Cerebras returned an incomplete answer.")
+            content = choice["message"]["content"]
         except (KeyError, IndexError, TypeError, ValueError) as exc:
             raise LLMProviderUnavailableError(
                 "Cerebras returned an invalid completion response"

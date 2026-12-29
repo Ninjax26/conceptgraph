@@ -116,7 +116,20 @@ def _count_head(question: str) -> str | None:
     return None
 
 
+# Questions with "did" name the plain verb. Reports use the past tense.
+_PAST = {"pay": "paid", "spend": "spent", "sell": "sold", "buy": "bought", "lose": "lost", "win": "won", "earn": "earned",
+         "grow": "grew", "rise": "rose", "fall": "fell", "lend": "lent", "send": "sent", "hold": "held", "eat": "ate",
+         "drink": "drank", "write": "wrote", "teach": "taught", "build": "built", "break": "broke", "find": "found"}
+
+
 def _mentions(stems: set[str], term: str) -> bool:
+    if term in _PAST and _stem(_PAST[term]) in stems:
+        return True
+    if term.endswith("ing") and len(term) > 5:
+        # "losing" is "loses" or "lose" on the page, "running" is "runs".
+        root = term[:-3]
+        if {root, root + "e"} & stems or root[-1] == root[-2] and root[:-1] in stems:
+            return True
     target = _stem(term)
     return any(stem.startswith(target) or target.startswith(stem) and len(stem) >= 4 for stem in stems)
 
