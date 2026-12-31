@@ -28,6 +28,8 @@ Before reuse, raw relationship types, endpoints and batch-size limits are checke
 
 Unknown, mismatched and malformed checkpoints are cache misses, not fatal pipeline errors. Accepted fresh results still pass the same provider validation and lease-fenced checkpoint save. Document state transitions, vector indexing, task-token fencing, deletion and cross-store compensation are unchanged.
 
+Since 31 December 2026 a document with more section requests than `GRAPH_MAX_BATCHES` shares requests between sections under `packed:v1:<sha256>` keys. Grouping depends only on the chunks and settings, so later runs find their checkpoints. Section checkpoints saved earlier for such a document no longer match and its map is built again. See the [measurement](../evaluation/graph-packing-2026-12-31/README.md).
+
 ## Compatibility and quota implications
 
 - Existing checkpoint rows are **not deleted or migrated**. Existing READY graphs remain unchanged and queryable until a normal authorized retry is requested.

@@ -50,6 +50,7 @@ from app.schemas.extraction import (
     ConceptRelationship,
     GraphBatchDiagnostic,
     GraphExtractionResponse,
+    concept_merge_key,
     normalize_concept_name,
 )
 from app.services.cerebras_service import cerebras_service
@@ -65,6 +66,10 @@ from app.services.graph_retry_policy import quota_retry_delay
 
 logger = logging.getLogger(__name__)
 
+# Lists of sources and thanks explain no concepts, so they never displace a teaching section.
+_BACK_MATTER = re.compile(
+    r"(?:(?:\d+|[A-Z])[.)]?\s+)?(?:references|bibliography|works cited|acknowledge?ments?)\s*:?\s*$", re.IGNORECASE)
+
 
 @dataclass(frozen=True, slots=True)
 class GraphSectionBatch:
@@ -74,6 +79,18 @@ class GraphSectionBatch:
     chunks: tuple[DocumentChunk, ...]
     kind: str = "section"
     cache_entry: CacheEntry | None = None
+    # (key, label, chunk IDs) of each section, when several share one request.
+    packed_sections: tuple[tuple[str, str, frozenset[str]], ...] = ()
+
+    @property
+    def sections(self) -> tuple[tuple[str, str, frozenset[str]], ...]:
+        return self.packed_sections or (
+            (self.section_key, self.section_label, frozenset(chunk.id for chunk in self.chunks)),)
+
+    def contributing(self, extraction: GraphExtractionResponse) -> set[str]:
+        """Sections that at least one returned concept cites."""
+        cited = {node.source_chunk_id for node in extraction.nodes}
+        return {key for key, _, chunk_ids in self.sections if chunk_ids & cited}
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,6 +115,13 @@ class IngestionService:
     MAX_RELATIONSHIPS_PER_BATCH = 10
     MAX_GRAPH_OUTPUT_TOKENS = 2_000
     GRAPH_CONTEXT_LIMITS = (5000, 3000)
+    # More sections than this in one request would leave some without a concept.
+    MAX_SECTIONS_PER_PACK = 8
+    PACKED_PROLOGUE = (
+        "The excerpts below come from several sections of one document. First take the most "
+        "important concept that each section explains, then add others while the limit allows. "
+        "Skip a section that explains no concept."
+    )
     # Bump when validation/provenance changes are not captured by prompt/schema
     # hashes. Secrets and operating quotas never belong in checkpoint identities.
     GRAPH_CHECKPOINT_CONTRACT_VERSION = 1
@@ -202,8 +226,7 @@ class IngestionService:
             settings.graph_max_batches,
         )
         section_labels = {
-            batch.section_key: batch.section_label
-            for batch in candidate_batches
+            key: label for batch in candidate_batches for key, label, _ in batch.sections
         }
         represented_sections: set[str] = set()
         successful_batches = len(cached_by_key)
@@ -213,7 +236,7 @@ class IngestionService:
         provider_limited = False
         provider_retry_after = None
         consecutive_timeouts = 0
-        partials: list[GraphExtractionResponse] = []
+        partials: list[tuple[str, GraphExtractionResponse]] = []
         completed_section_batches: list[GraphSectionBatch] = []
         completed_keys = set(cached_by_key)
         diagnostics: list[GraphBatchDiagnostic] = []
@@ -234,18 +257,18 @@ class IngestionService:
             extraction = cached_by_key.get(batch.batch_key)
             if extraction is None:
                 continue
-            partials.append(extraction)
+            partials.append((batch.batch_key, extraction))
             diagnostics.extend(extraction.batch_diagnostics)
             if extraction.nodes:
                 completed_section_batches.append(batch)
-                represented_sections.add(batch.section_key)
+                represented_sections |= batch.contributing(extraction)
             else:
                 diagnostic(batch, "empty", "no_concepts")
 
         for batch_index, batch in enumerate(batches):
             context = "\n\n".join(
-                self._format_graph_excerpt(chunk)
-                for chunk in batch.chunks
+                ([self.PACKED_PROLOGUE] if batch.packed_sections else [])
+                + [self._format_graph_excerpt(chunk) for chunk in batch.chunks]
             )
             try:
                 if batch_cache is None:
@@ -314,7 +337,7 @@ class IngestionService:
             completed_keys.add(batch.batch_key)
             if enriched.nodes:
                 completed_section_batches.append(batch)
-                represented_sections.add(batch.section_key)
+                represented_sections |= batch.contributing(enriched)
                 if len(enriched.nodes) < len(extraction.nodes):
                     filtered = GraphBatchDiagnostic(
                         section_label=batch.section_label, outcome="filtered", category="unknown_source",
@@ -326,18 +349,25 @@ class IngestionService:
             else:
                 empty_batches += 1
                 diagnostic(batch, "empty", "no_concepts")
-            partials.append(enriched)
+            partials.append((batch.batch_key, enriched))
             if on_batch_completed is not None:
                 await on_batch_completed(batch, enriched)
 
+        # Document order, whichever run each part came from. Otherwise a resumed
+        # document asks for its relationship pass again under another identity.
+        order = {batch.batch_key: index for index, batch in enumerate(candidate_batches)}
+        completed_section_batches.sort(key=lambda batch: order[batch.batch_key])
+        partials.sort(key=lambda part: order[part[0]])
+
         processed_sections = {
             key for key in section_labels
-            if all(batch.batch_key in completed_keys for batch in candidate_batches if batch.section_key == key)
+            if all(batch.batch_key in completed_keys for batch in candidate_batches
+                   if any(key == section for section, _, _ in batch.sections))
         }
         empty_sections = processed_sections - represented_sections
         failed_sections = set(section_labels) - processed_sections
         merged = self._merge_graph_extractions(
-            partials,
+            [extraction for _, extraction in partials],
             sections_total=len(section_labels),
             sections_succeeded=len(represented_sections),
             sections_failed=len(failed_sections),
@@ -1179,6 +1209,9 @@ class IngestionService:
                 ],
                 temperature=0,
                 max_completion_tokens=self.MAX_GRAPH_OUTPUT_TOKENS,
+                # Reasoning counts against the output limit. At the default effort
+                # it left too little room for the graph itself.
+                **({"reasoning_effort": "low"} if "gpt-oss" in settings.groq_model else {}),
                 response_format={"type": "json_object"} if repair else {
                     "type": "json_schema",
                     "json_schema": {
@@ -1199,6 +1232,9 @@ class IngestionService:
         except BadRequestError as exc:
             if not self._is_json_validation_failure(exc):
                 raise
+            trimmed = self._trim_rejected_graph(exc)
+            if trimmed is not None:
+                return self._validate_provider_graph(trimmed, text)
             error = GraphStructureError("The provider rejected the graph schema.")
         except GraphStructureError as exc:
             error = exc
@@ -1256,9 +1292,13 @@ class IngestionService:
             else:
                 prefix = prologue[:1000].strip()
                 separators = 2 * (len(excerpts) - 1 + bool(prefix))
-                per_excerpt = (limit - len(prefix) - separators) // len(excerpts)
+                shares = IngestionService._fair_shares(
+                    [len(excerpt) for excerpt in excerpts], limit - len(prefix) - separators)
                 bounded = []
-                for excerpt in excerpts:
+                for excerpt, per_excerpt in zip(excerpts, shares, strict=True):
+                    if len(excerpt) <= per_excerpt:
+                        bounded.append(excerpt)
+                        continue
                     header, _, body = excerpt.partition("\n")
                     if len(header) + 80 > per_excerpt:
                         source_id = header.partition(":")[2].split("|", 1)[0].rstrip("]").strip()
@@ -1270,6 +1310,15 @@ class IngestionService:
             if shortened and (not contexts or shortened != contexts[-1]):
                 contexts.append(shortened)
         return tuple(contexts or [""])
+
+    @staticmethod
+    def _fair_shares(lengths: Sequence[int], room: int) -> list[int]:
+        """Split the room evenly, passing on what short excerpts do not need."""
+        shares = [0] * len(lengths)
+        for done, index in enumerate(sorted(range(len(lengths)), key=lengths.__getitem__)):
+            shares[index] = min(lengths[index], room // (len(lengths) - done))
+            room -= shares[index]
+        return shares
 
     @staticmethod
     def _cerebras_graph_extraction_schema() -> dict:
@@ -1317,6 +1366,13 @@ class IngestionService:
                 "The provider graph did not reference any supplied source chunk.",
                 reason=GraphFailureReason.UNKNOWN_SOURCE,
             )
+        # Models sometimes name a concept like its id. Keep an underscore only
+        # where the document itself writes one, as in code.
+        if any("_" in node.name and node.name not in source_text for node in extraction.nodes):
+            extraction = extraction.model_copy(update={"nodes": [
+                node.model_copy(update={"name": " ".join(node.name.replace("_", " ").split())})
+                if node.name.strip("_ ") and "_" in node.name and node.name not in source_text else node
+                for node in extraction.nodes]})
         return extraction
 
     @classmethod
@@ -1356,6 +1412,28 @@ class IngestionService:
             if isinstance(error, dict) and error.get("code") == "json_validate_failed":
                 return True
         return "json_validate_failed" in str(exc).lower()
+
+    @classmethod
+    def _trim_rejected_graph(cls, exc: BadRequestError) -> GraphExtractionResponse | None:
+        """Keep the valid part of a complete graph refused for an extra or unknown item.
+
+        Only removes: concepts beyond the limit, relationships of a type that is
+        not allowed, and relationships left without an endpoint. What remains
+        passes the same checks as any other answer. Saves asking again.
+        """
+        body = exc.body if isinstance(exc.body, dict) else {}
+        error = body["error"] if isinstance(body.get("error"), dict) else body
+        try:
+            graph = json.loads(error.get("failed_generation") or "")
+            nodes = graph["nodes"][:cls.MAX_CONCEPTS_PER_BATCH]
+            kept = {node["id"] for node in nodes}
+            relationships = [edge for edge in graph["relationships"]
+                             if edge["relation_type"] in ALLOWED_RELATIONSHIP_TYPES
+                             and edge["source_node_id"] in kept and edge["target_node_id"] in kept]
+            return cls._parse_provider_graph(json.dumps({
+                "nodes": nodes, "relationships": relationships[:cls.MAX_RELATIONSHIPS_PER_BATCH]})) if nodes else None
+        except (ValueError, KeyError, TypeError, GraphStructureError):
+            return None
 
     def _extract_with_gemini(self, text: str, *, repair: bool = False) -> GraphExtractionResponse:
         if not settings.gemini_api_key:
@@ -1509,7 +1587,14 @@ class IngestionService:
         *,
         batch_size: int = 3,
     ) -> list[GraphSectionBatch]:
-        """Create bounded requests while preserving each document section."""
+        """Create bounded requests while preserving each document section.
+
+        A document with more section requests than one run may make shares them:
+        neighbouring short sections travel together. Smaller documents keep one
+        request per section, which gives the most detailed map. The result
+        depends only on the chunks and settings, so a later run finds its
+        checkpoints again.
+        """
 
         sections: dict[str, tuple[str, list[DocumentChunk]]] = {}
         for chunk in cls._sample_graph_chunks(chunks):
@@ -1535,7 +1620,61 @@ class IngestionService:
                         chunks=tuple(section_chunks[offset : offset + batch_size]),
                     )
                 )
-        return batches
+        if len(batches) <= settings.graph_max_batches:
+            return batches
+        teaching = [batch for batch in batches if not _BACK_MATTER.match(batch.section_label)]
+        if teaching:
+            batches = teaching
+        if len(batches) <= settings.graph_max_batches:
+            return batches
+        return cls._pack_section_batches(batches, settings.graph_max_batches)
+
+    @classmethod
+    def _pack_section_batches(
+        cls, batches: Sequence[GraphSectionBatch], budget: int,
+    ) -> list[GraphSectionBatch]:
+        """Group neighbouring sections, no more tightly than the budget requires."""
+        room = cls.GRAPH_CONTEXT_LIMITS[0] - len(cls.PACKED_PROLOGUE) - 2
+        sizes = [sum(len(cls._format_graph_excerpt(chunk)) + 2 for chunk in batch.chunks) for batch in batches]
+
+        def grouped(limit: int, most: int) -> list[list[GraphSectionBatch]]:
+            groups: list[list[GraphSectionBatch]] = []
+            used = 0
+            for batch, size in zip(batches, sizes, strict=True):
+                if groups and used + size <= limit and len(groups[-1]) < most:
+                    groups[-1].append(batch)
+                    used += size
+                else:
+                    groups.append([batch])
+                    used = size
+            return groups
+
+        # Step up to full groups only if looser ones do not fit the budget.
+        for most in range(min(2, cls.MAX_SECTIONS_PER_PACK), cls.MAX_SECTIONS_PER_PACK + 1):
+            groups = grouped(room * most // cls.MAX_SECTIONS_PER_PACK, most)
+            if len(groups) <= budget:
+                break
+        packed: list[GraphSectionBatch] = []
+        for group in groups:
+            if len(group) == 1:
+                packed.append(group[0])
+                continue
+            sections: dict[str, tuple[str, set[str]]] = {}
+            for batch in group:
+                sections.setdefault(batch.section_key, (batch.section_label, set()))[1].update(
+                    chunk.id for chunk in batch.chunks)
+            chunks = tuple(chunk for batch in group for chunk in batch.chunks)
+            key = cls._checkpoint_key("packed:v1", "\n".join(sections), chunks, recovery_context=cls.PACKED_PROLOGUE)
+            others = len(sections) - 1
+            packed.append(GraphSectionBatch(
+                batch_key=key,
+                section_key=key,
+                section_label=group[0].section_label[:480] + (
+                    f" and {others} more section{'' if others == 1 else 's'}" if others else ""),
+                chunks=chunks,
+                packed_sections=tuple((name, label, frozenset(ids)) for name, (label, ids) in sections.items()),
+            ))
+        return packed
 
     @classmethod
     def _graph_batch_key(
@@ -1644,16 +1783,18 @@ class IngestionService:
         if not settings.graph_global_linking_enabled:
             return None
         batches, partials = [], []
+        contributing: set[str] = set()
         for batch in cls._graph_section_batches(chunks, batch_size=settings.graph_batch_size):
             extraction = cls._validated_checkpoint(completed.get(batch.batch_key), batch)
             if extraction is not None and extraction.nodes:
                 batches.append(batch)
                 partials.append(extraction)
+                contributing |= batch.contributing(extraction)
         merged = cls._merge_graph_extractions(partials, sections_total=0, sections_succeeded=0,
             sections_failed=0, batches_total=0, batches_succeeded=0, batches_failed=0,
             batches_skipped=0, provider_limited=False, extraction_budget_applied=False, failed_section_labels=[])
         if len(merged.nodes) < 2 or (
-            len({batch.section_key for batch in batches}) < 2
+            len(contributing) < 2
             and len(merged.relationships) >= minimum_graph_relationships(len(merged.nodes))
         ):
             return None
@@ -1689,17 +1830,18 @@ class IngestionService:
     ) -> GraphSectionBatch | None:
         """Select bounded evidence from distinct sections or one long section."""
 
-        first_by_section: dict[str, GraphSectionBatch] = {}
+        first_by_section: dict[str, DocumentChunk] = {}
         for batch in completed_batches:
             if batch.kind == "section" and batch.chunks:
-                first_by_section.setdefault(batch.section_key, batch)
+                for key, _, chunk_ids in batch.sections:
+                    first_by_section.setdefault(key, next(chunk for chunk in batch.chunks if chunk.id in chunk_ids))
         representatives = list(first_by_section.values())
         if len(representatives) >= 2:
             positions = cls._evenly_spaced_positions(
                 len(representatives),
                 min(cls.MAX_CONCEPTS_PER_BATCH, len(representatives)),
             )
-            selected = [representatives[position].chunks[0] for position in positions]
+            selected = [representatives[position] for position in positions]
         else:
             unique_chunks = list(dict.fromkeys(
                 chunk.id for batch in completed_batches for chunk in batch.chunks
@@ -1866,7 +2008,8 @@ class IngestionService:
                 normalized_name = normalize_concept_name(node.name)
                 if not normalized_name:
                     continue
-                existing = canonical_nodes.get(normalized_name)
+                merge_key = concept_merge_key(node.name)
+                existing = canonical_nodes.get(merge_key)
                 if existing is None:
                     # Provider IDs are unique only within one response. Different
                     # sections frequently reuse IDs such as "1" for unrelated nodes.
@@ -1877,14 +2020,14 @@ class IngestionService:
                         while canonical_id in used_ids:
                             canonical_id += ":1"
                     used_ids.add(canonical_id)
-                    canonical_nodes[normalized_name] = node.model_copy(
+                    canonical_nodes[merge_key] = node.model_copy(
                         update={"id": canonical_id, "normalized_name": normalized_name}
                     )
                     endpoint_map[node.id] = canonical_id
                     continue
 
                 endpoint_map[node.id] = existing.id
-                canonical_nodes[normalized_name] = existing.model_copy(
+                canonical_nodes[merge_key] = existing.model_copy(
                     update={
                         "source_chunk_ids": list(
                             dict.fromkeys(

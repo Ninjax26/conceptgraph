@@ -119,7 +119,8 @@ class GraphPipelineRegressions(unittest.TestCase):
     def test_real_budget_is_still_reported(self):
         service = self.service()
         service.extract_graph_from_text = AsyncMock(return_value=graph(["HTTP"], chunk="chunk-0"))
-        with patch("app.services.ingestion_service.settings.graph_max_batches", 1):
+        with patch("app.services.ingestion_service.settings.graph_max_batches", 1), patch.object(
+                IngestionService, "MAX_SECTIONS_PER_PACK", 1):
             result = asyncio.run(service.extract_graph_from_chunks(self.chunks(3)))
         self.assertTrue(result.extraction_budget_applied)
         self.assertEqual(result.batches_skipped, 2)

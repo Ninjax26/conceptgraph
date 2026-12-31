@@ -22,6 +22,18 @@ def normalize_concept_name(value: str) -> str:
     return re.sub(r"\s+", "", value.casefold())
 
 
+def concept_merge_key(value: str) -> str:
+    """Also match "Q-table" with "q table", and "Continuing tasks" with "continuing task".
+
+    A plural is only undone on the last word of a longer name, and only for
+    ordinary words, so HTTP and HTTPS stay two concepts.
+    """
+    words = re.sub(r"(?<=[^\W\d_])[-\u2010-\u2013](?=[^\W\d_])", " ", value).casefold().split()
+    if len(words) > 1 and re.fullmatch(r"(?=.*[aeiou])\w{3,}[^aius\W]s", words[-1]):
+        words[-1] = words[-1][:-1]
+    return "".join(words)
+
+
 def relationship_key(source: str, target: str, relation_type: str) -> tuple[str, str, str]:
     """RELATED_TO is symmetric; all other relation directions carry meaning."""
     if relation_type == "RELATED_TO":

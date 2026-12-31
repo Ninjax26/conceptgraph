@@ -1122,7 +1122,8 @@ class ProcessingRulesTests(unittest.TestCase):
             for index in range(10)
         ]
 
-        candidates = IngestionService._graph_section_batches(chunks, batch_size=4)
+        with patch.object(IngestionService, "MAX_SECTIONS_PER_PACK", 1):
+            candidates = IngestionService._graph_section_batches(chunks, batch_size=4)
         selected = IngestionService._select_graph_batches(candidates, 6)
 
         self.assertEqual(len(selected), 6)
