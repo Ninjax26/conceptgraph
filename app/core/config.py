@@ -239,6 +239,8 @@ class Settings(BaseSettings):
         ge=1,
         alias="EMBEDDING_DIMENSION",
     )
+    # Used only when the hosted ranker fails. Missing files simply mean no backup.
+    backup_ranker_dir: str = Field(default="models/backup-ranker", alias="BACKUP_RANKER_DIR")
     rerank_provider: str = Field(default="local", alias="RERANK_PROVIDER")
     rerank_model_name: str = Field(
         default="cross-encoder/ms-marco-MiniLM-L6-v2",

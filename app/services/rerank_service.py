@@ -12,7 +12,9 @@ from app.core.config import settings
 from app.services.retrieval_candidates import passage_excerpt, rerank_passages
 from app.services.evidence_facets import comparison_facets, prerequisite_chain, primary_rerank_query, supporting_query
 from app.services.citation_service import prepare_evidence
+from app.services.backup_ranker import backup_ranker
 from app.services.provider_budget_policy import estimated_reservation
+from app.services.provider_failover import provider_circuit_breaker
 from app.services.provider_metrics import provider_metrics, record_provider_search_units
 from app.services.query_profile import measure, record
 from app.services.shared_provider_service import reserve_provider_request
@@ -49,9 +51,21 @@ class RerankService:
     ) -> list[dict[str, Any]]:
         if not chunks:
             return []
-        if settings.rerank_provider == "cohere":
+        if settings.rerank_provider != "cohere":
+            return await asyncio.to_thread(self._rerank_locally, query, chunks)
+        if not backup_ranker.installed:
             return await self._rerank_with_cohere(query, chunks)
-        return await asyncio.to_thread(self._rerank_locally, query, chunks)
+        if provider_circuit_breaker.is_available("cohere"):
+            try:
+                return await self._rerank_with_cohere(query, chunks)
+            except Exception as exc:
+                # Skip the hosted ranker for a while instead of making every
+                # question wait for the same failure.
+                provider_circuit_breaker.block("cohere", settings.llm_failover_cooldown_seconds, exc)
+                logger.warning("Hosted ranking failed (%s); using the backup ranker", type(exc).__name__)
+        # The name keeps backup rankings out of the evidence cache.
+        record("hosted_rerank_failed")
+        return await asyncio.to_thread(self._rerank_locally, query, chunks, backup_ranker)
 
     async def _rerank_with_cohere(
         self,
@@ -163,7 +177,9 @@ class RerankService:
         self,
         query: str,
         chunks: list[dict[str, Any]],
+        model: Any = None,
     ) -> list[dict[str, Any]]:
+        model = model or self.model
         facets = comparison_facets(query)
         queries = facets or [query]
         plans = [self._windows(part, chunks) for part in queries]
@@ -171,7 +187,7 @@ class RerankService:
                  for part, windows in zip(queries, plans, strict=True) for _, passage in windows]
         if not pairs:
             return []
-        scores = list(self.model.predict(pairs))
+        scores = list(model.predict(pairs))
         if len(scores) != len(pairs):
             raise ValueError("The local reranker returned an incomplete score batch.")
         offset, groups = 0, []
@@ -186,7 +202,7 @@ class RerankService:
             try:
                 extra_chunks = [dict(chunk, supporting_evidence=True) for chunk in chunks]
                 windows = self._windows(focus, extra_chunks)
-                extra = self._rank_windows(extra_chunks, windows, self.model.predict([(focus, passage) for _, passage in windows]))
+                extra = self._rank_windows(extra_chunks, windows, model.predict([(focus, passage) for _, passage in windows]))
                 return [*primary, *extra]
             except Exception as exc:
                 logger.warning("Optional supporting rerank unavailable (%s)", type(exc).__name__)

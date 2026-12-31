@@ -18,6 +18,11 @@ RUN useradd --create-home --uid 10001 conceptgraph \
     && mkdir -p /app/data/uploads \
     && chown -R conceptgraph:conceptgraph /app
 
+# The ranking model used only while the hosted ranker is unavailable. A failed
+# or altered download leaves it out and never stops a release.
+COPY scripts/fetch_backup_ranker.py ./scripts/
+RUN python scripts/fetch_backup_ranker.py models/backup-ranker
+
 COPY --chown=conceptgraph:conceptgraph app ./app
 
 COPY public/sample/course.json public/sample/web-foundations.pdf public/sample/identity-security.pdf public/sample/data-reliability.pdf ./public/sample/

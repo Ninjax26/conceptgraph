@@ -167,6 +167,9 @@ function Diagnostics({ response }: { response: QueryResponse }): JSX.Element {
   if (meta.candidates) {
     rows.push(["Candidates", `${meta.candidates.merged_count ?? meta.candidates.dense_count ?? "?"} of limit ${meta.candidates.candidate_limit}${meta.candidates.identifier_lookup_used ? " · identifier lookup used" : ""}`]);
   }
+  if (timings.hosted_rerank_failed) {
+    rows.push(["Ranking", "Backup ranker used, because the usual one was unavailable. It is slower."]);
+  }
   const timingOrder = ["graph_ms", "vector_ms", "retrieval_total_ms", "rerank_ms", "evidence_ms", "generation_ms", "query_processing_ms"];
   const timingEntries = timingOrder.filter((key) => typeof timings[key] === "number").map((key) => [key.replace(/_ms$/, "").replace(/_/g, " "), timings[key]] as const);
   const graphSteps = ([["connect and count", "graph_totals_ms"], ["concept names", "graph_concept_names_ms"],
