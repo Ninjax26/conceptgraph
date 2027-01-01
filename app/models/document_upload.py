@@ -311,3 +311,25 @@ class AnswerFeedback(Base):
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class SavedAnswer(Base):
+    """The latest answer to one question about one course, kept for the person who asked."""
+    __tablename__ = "saved_answers"
+    __table_args__ = (UniqueConstraint("workspace", "course_id", "question_key", name="uq_saved_answers_question"),)
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    workspace: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
+    course_id: Mapped[str] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"), index=True, nullable=False)
+    question_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    question: Mapped[str] = mapped_column(Text, nullable=False)
+    response: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    document_ids: Mapped[list[str]] = mapped_column(JSON, nullable=False)
+    saved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.clock_timestamp(), nullable=False)
+
+
+class WorkspacePreference(Base):
+    """Choices a person has changed from their defaults."""
+    __tablename__ = "workspace_preferences"
+    workspace: Mapped[str] = mapped_column(String(64), primary_key=True)
+    save_answers: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")

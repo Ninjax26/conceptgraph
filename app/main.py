@@ -8,6 +8,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.endpoints.answers import router as answers_router
 from app.api.endpoints.extraction_review import router as extraction_review_router
 from app.api.endpoints.revisions import router as revisions_router
 from app.api.endpoints.auth import router as auth_router
@@ -85,6 +86,7 @@ app.include_router(ingest_router)
 app.include_router(revisions_router)
 app.include_router(extraction_review_router)
 app.include_router(feedback_router)
+app.include_router(answers_router)
 
 
 # Probes are public; cache their dependency checks so a flood costs one check per TTL.

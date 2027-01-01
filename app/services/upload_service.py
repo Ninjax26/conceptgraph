@@ -564,8 +564,9 @@ class UploadService:
                 )
             )
             last = int(remaining.scalar_one()) == 0
-            from app.services.feedback_service import forget_document
-            await forget_document(session, course_uuid, upload_id, whole_course=last)
+            from app.services import feedback_service, saved_answers
+            for service in (feedback_service, saved_answers):
+                await service.forget_document(session, course_uuid, upload_id, whole_course=last)
             if last:
                 course_result = await session.execute(
                     select(Course).where(Course.id == course_uuid)

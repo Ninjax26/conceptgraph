@@ -15,7 +15,7 @@ from app.core.body_limit import DEFAULT_LIMIT, BodyLimitMiddleware
 from app.core.config import settings
 from app.core.identity import SigningKeys, signing_keys, verified_workspace
 from app.main import app
-from app.models.document_upload import DocumentUpload, PageTextCorrection
+from app.models.document_upload import DocumentUpload, PageTextCorrection, SavedAnswer
 from app.services.security_service import rate_limit_service, workspace_rate_limit_service
 from tests import test_personal_workspaces as personal
 from tests.test_personal_workspaces import PUBLIC, URL, token
@@ -30,7 +30,7 @@ PUBLIC_ROUTES = {
 CALLER_ONLY = {  # Take no identifier; must return only the caller's records.
     ("GET", "/auth/usage"), ("DELETE", "/auth/session"), ("DELETE", "/auth/account"), ("GET", "/ingest/uploads"), ("GET", "/ingest/uploads/page"),
     ("GET", "/ingest/courses"), ("GET", "/ingest/resources"), ("GET", "/providers/status"),
-    ("POST", "/ingest/upload"),
+    ("POST", "/ingest/upload"), ("GET", "/answers"), ("DELETE", "/answers"), ("PUT", "/answers/settings"),
 }
 BY_IDENTIFIER = {  # Take an identifier; another account's must look like it does not exist.
     ("GET", "/ingest/status/{task_id}"), ("POST", "/ingest/uploads/{upload_id}/retry"),
@@ -38,7 +38,7 @@ BY_IDENTIFIER = {  # Take an identifier; another account's must look like it doe
     ("GET", "/ingest/uploads/{upload_id}/extraction/{page_number}"),
     ("POST", "/ingest/uploads/{upload_id}/extraction/{page_number}"),
     ("GET", "/courses/{course_id}/starters"), ("GET", "/courses/{course_id}/revisions"), ("POST", "/courses/{course_id}/revisions/compare"),
-    ("POST", "/query"),
+    ("POST", "/query"), ("GET", "/answers/{answer_id}"), ("DELETE", "/answers/{answer_id}"),
 }
 NAMED_IN_BODY = {("PUT", "/feedback/{answer_id}")}  # Another account's course or PDF: see test_feedback.
 OWNER_ONLY = {  # Read other people's reports; anyone else is told they do not exist.
@@ -200,7 +200,12 @@ class IsolationMatrixTests(unittest.IsolatedAsyncioTestCase):
             await self.ready()
             await self.upload(http, self.b, label="other")
             await self.ready()
-            ids = {"upload_id": mine[0]["upload_id"], "task_id": mine[0]["task_id"],
+            async with self.sessions() as db:
+                answer = SavedAnswer(id=str(uuid4()), workspace=await verified_workspace(self.a["Authorization"]), course_id=mine[0]["course_id"],
+                                     question_key="k", question="What?", response={"sources": []}, document_ids=[mine[0]["upload_id"]])
+                db.add(answer)
+                await db.commit()
+            ids = {"answer_id": answer.id, "upload_id": mine[0]["upload_id"], "task_id": mine[0]["task_id"],
                    "course_id": mine[0]["course_id"], "page_number": 1}
             edit = {"source_sha256": "0" * 64, "task_id": mine[0]["task_id"], "revision": 0, "text": "changed"}
             bodies = {
@@ -221,6 +226,7 @@ class IsolationMatrixTests(unittest.IsolatedAsyncioTestCase):
             async with self.sessions() as db:
                 self.assertEqual(len((await db.scalars(select(DocumentUpload))).all()), 3)
                 self.assertEqual((await db.scalars(select(PageTextCorrection))).all(), [])
+                self.assertEqual(len((await db.scalars(select(SavedAnswer))).all()), 1)
 
     async def test_comparison_cannot_mix_accounts(self):
         async with client() as http:

@@ -38,6 +38,10 @@ The startup schema adds `workspace_courses` and `workspace_usage`. Existing cour
 
 One active PDF job is allowed per account. Daily counters reset at midnight UTC. Deleting a PDF frees storage without refunding daily usage. Existing global storage, queue and provider caps still apply. Per-minute request limits follow the account. Anonymous and rejected requests are counted per client address. The account totals are available at `GET /api/v1/auth/usage` with a verified bearer token.
 
+## Saved questions
+
+Each answer with sources is stored in `saved_answers` for the person who asked, up to 100 per account. Asking the same question about the same course replaces it. Comparisons and refusals are not stored. Saving is on by default; the choice is kept in `workspace_preferences`. Rows go with a cited PDF, the course or the account. A failed save is logged and never costs the answer.
+
 ## Ratings and reports
 
 `PUT /api/v1/feedback/{answer_id}` stores a vote in `answer_feedback`. Text is stored only with a report the person chose to send. Deleting a cited PDF, the course or the account removes it, and a sweep removes report text after 90 days. Votes stay until the account is deleted.

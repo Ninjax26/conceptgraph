@@ -21,6 +21,7 @@ from app.services.citation_service import prepare_evidence
 from app.services.graph_evidence import (
     prerequisite_clause_refusal, score_graph_prerequisites, verified_prerequisite_evidence,
 )
+from app.services import saved_answers
 from app.services.course_overview import FAILED, STARTER, UNAVAILABLE, overview_intent
 from app.services.course_service import CourseNotFoundError, CourseNotReadyError, CourseService
 from app.services.workspaces import owner, reserve, return_question
@@ -37,6 +38,8 @@ class QueryRequest(BaseModel):
     question: str = Field(..., min_length=1, max_length=4000)
     course_id: str = Field(..., min_length=1, max_length=256)
     retrieval_mode: RetrievalMode = RetrievalMode.TWO_HOP
+    # Off for side-by-side comparisons, which would replace the answer being compared.
+    save: bool = True
 
 
 class AnswerConfidence(BaseModel):
@@ -59,6 +62,8 @@ class QueryResponse(BaseModel):
     graph_metadata: dict[str, Any]
     confidence: AnswerConfidence
     generation_metadata: GenerationMetadata
+    # Set when the answer was saved and can be reopened.
+    answer_id: str | None = None
 
 
 @lru_cache
@@ -238,6 +243,9 @@ async def query_conceptgraph(request, retrieval_service, db, progress=lambda sta
     with profile_query() as profile:
         result = await _answer(request, retrieval_service, db, progress, profile)
         result.graph_metadata["timings"].update(profile)
+        if request.save:
+            result.answer_id = await saved_answers.save(
+                db, request.course_id, request.question, result.model_dump(mode="json", exclude={"answer_id"}))
         return result
 
 

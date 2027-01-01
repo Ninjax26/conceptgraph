@@ -2548,9 +2548,11 @@ class UploadDeletionServiceTests(unittest.TestCase):
         )
         service.get_upload = AsyncMock(return_value=record)
 
-        with patch("app.services.feedback_service.forget_document", AsyncMock()) as forget:
+        with patch("app.services.feedback_service.forget_document", AsyncMock()) as forget, patch(
+                "app.services.saved_answers.forget_document", AsyncMock()) as forget_answers:
             deleted = asyncio.run(service.delete_document(session, record.upload_id))
             forget.assert_awaited_once()
+            forget_answers.assert_awaited_once()
 
         self.assertIs(deleted, record)
         self.assertEqual(session.delete.await_args_list[0].args, (record,))
@@ -2575,9 +2577,11 @@ class UploadDeletionServiceTests(unittest.TestCase):
         )
         service.get_upload = AsyncMock(return_value=record)
 
-        with patch("app.services.feedback_service.forget_document", AsyncMock()) as forget:
+        with patch("app.services.feedback_service.forget_document", AsyncMock()) as forget, patch(
+                "app.services.saved_answers.forget_document", AsyncMock()) as forget_answers:
             deleted = asyncio.run(service.delete_document(session, record.upload_id))
             forget.assert_awaited_once()
+            forget_answers.assert_awaited_once()
 
         self.assertIs(deleted, record)
         session.delete.assert_awaited_once_with(record)

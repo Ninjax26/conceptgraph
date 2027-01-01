@@ -11,7 +11,7 @@ from fastapi import HTTPException
 from sqlalchemy import delete, func, select
 
 from app.models.document_upload import Course, DocumentUpload, WorkspaceUsage
-from app.services.feedback_service import forget_account
+from app.services import feedback_service, saved_answers
 from app.services.resource_budget_service import resource_budget_service
 from app.services.workspaces import owner, today
 
@@ -38,7 +38,8 @@ async def delete_workspace(session, delete_upload) -> dict[str, int]:
     # Today's counts stay until they expire: deleting them would reset the daily limits.
     await session.execute(delete(WorkspaceUsage).where(
         WorkspaceUsage.workspace == workspace, WorkspaceUsage.day < today()))
-    await forget_account(session, workspace)
+    await feedback_service.forget_account(session, workspace)
+    await saved_answers.forget_account(session, workspace)
     upload_ids = [record.upload_id for record in records]
     await session.commit()
 

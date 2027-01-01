@@ -76,6 +76,7 @@ async def usage(session):
         "limits": limits(),
         "account_id": workspace,
         "owner": is_owner(session),
+        "saves_answers": True,
     }
 
 
