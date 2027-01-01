@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.endpoints.extraction_review import router as extraction_review_router
 from app.api.endpoints.revisions import router as revisions_router
 from app.api.endpoints.auth import router as auth_router
+from app.api.endpoints.feedback import router as feedback_router
 from app.api.endpoints.ingest import router as ingest_router
 from app.api.endpoints.query import get_rerank_service, router as query_router
 from app.api.endpoints.public_demo import router as public_demo_router
@@ -83,6 +84,7 @@ app.include_router(public_demo_router)
 app.include_router(ingest_router)
 app.include_router(revisions_router)
 app.include_router(extraction_review_router)
+app.include_router(feedback_router)
 
 
 # Probes are public; cache their dependency checks so a flood costs one check per TTL.

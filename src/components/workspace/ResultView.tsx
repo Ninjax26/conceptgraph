@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 
 import { AnswerBody, CitationRow, SourceList, type EvidenceSource } from "@/components/evidence";
+import { RateAnswer } from "@/components/workspace/RateAnswer";
 import { Stack } from "@/components/table/Stack";
 import { IndeterminateBar, StatusBadge } from "@/components/ui/primitives";
 import { isRefusal } from "@/lib/citations";
@@ -27,10 +28,11 @@ const EVIDENCE_LABEL: Record<QueryResponse["confidence"]["level"], { label: stri
 };
 
 export function ResultView({
-  response, question, isLoading, loadingMode, queryStage, error, onRetry, sources, activeCitation, onCitation, course, starters, onStarter, onUpload, preparing,
+  response, question, courseId, isLoading, loadingMode, queryStage, error, onRetry, sources, activeCitation, onCitation, course, starters, onStarter, onUpload, preparing,
 }: {
   response: QueryResponse | null;
   question: string;
+  courseId: string;
   isLoading: boolean;
   loadingMode: RetrievalMode;
   queryStage?: string;
@@ -109,6 +111,10 @@ export function ResultView({
       ) : null}
       {!refused && sources.length && !/\[Source\s+\d/i.test(response.answer) ? (
         <CitationRow sources={sources} activeIndex={activeCitation} onCitation={onCitation} label="Evidence used" />
+      ) : null}
+
+      {!isLoading && response.answer ? (
+        <RateAnswer response={response} question={question} courseId={courseId} kind={refused ? "refusal" : overview ? "overview" : "answer"} />
       ) : null}
 
       {sources.length ? (

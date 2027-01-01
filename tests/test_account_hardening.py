@@ -40,6 +40,10 @@ BY_IDENTIFIER = {  # Take an identifier; another account's must look like it doe
     ("GET", "/courses/{course_id}/starters"), ("GET", "/courses/{course_id}/revisions"), ("POST", "/courses/{course_id}/revisions/compare"),
     ("POST", "/query"),
 }
+NAMED_IN_BODY = {("PUT", "/feedback/{answer_id}")}  # Another account's course or PDF: see test_feedback.
+OWNER_ONLY = {  # Read other people's reports; anyone else is told they do not exist.
+    ("GET", "/feedback"), ("PUT", "/feedback/reports/{report_id}"),
+}
 
 
 def client(**options):
@@ -59,13 +63,13 @@ class RouteCoverageTests(unittest.TestCase):
     def test_every_route_is_classified(self):
         served = {(method.upper(), path.removeprefix(API)) for path, item in app.openapi()["paths"].items()
                   for method in item}
-        self.assertEqual(served, PUBLIC_ROUTES | CALLER_ONLY | BY_IDENTIFIER)
+        self.assertEqual(served, PUBLIC_ROUTES | CALLER_ONLY | BY_IDENTIFIER | NAMED_IN_BODY | OWNER_ONLY)
 
 
 class LimitTests(SignedInCase):
     async def test_every_private_route_needs_a_token(self):
         async with client() as http:
-            for method, path in CALLER_ONLY | BY_IDENTIFIER:
+            for method, path in CALLER_ONLY | BY_IDENTIFIER | NAMED_IN_BODY | OWNER_ONLY:
                 path = path.replace("{page_number}", "1").replace("{", "").replace("}", "")
                 for headers in ({}, {"Authorization": "Bearer nonsense"}):
                     response = await http.request(method, path.lstrip("/"), headers=headers)

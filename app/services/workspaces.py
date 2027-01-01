@@ -19,6 +19,12 @@ def owner(session):
     return info.get("workspace") if isinstance(info, dict) else None
 
 
+def is_owner(session):
+    """Whether the caller runs this site. Account IDs are derived from verified sign-ins."""
+    configured = settings.owner_account_id.strip().lower()
+    return bool(configured) and owner(session) == configured
+
+
 def scope_session(session, workspace):
     session.info["workspace"] = workspace
     courses = select(WorkspaceCourse.course_id)
@@ -68,6 +74,8 @@ async def usage(session):
                      retries=row.retries if row else 0,
                      documents=documents, courses=courses, source_bytes=size, pages=pages, pending=pending),
         "limits": limits(),
+        "account_id": workspace,
+        "owner": is_owner(session),
     }
 
 

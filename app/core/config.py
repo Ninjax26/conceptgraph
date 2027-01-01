@@ -45,6 +45,8 @@ class Settings(BaseSettings):
     personal_uploads: int = Field(default=2, ge=1, alias="PERSONAL_UPLOADS_PER_DAY")
     # Retries, "Continue graph", "Read again" and published page corrections.
     personal_retries: int = Field(default=5, ge=1, alias="PERSONAL_RETRIES_PER_DAY")
+    # The account that can read feedback reports. Shown on that person's account page.
+    owner_account_id: str = Field(default="", alias="OWNER_ACCOUNT_ID")
     personal_courses: int = Field(default=3, ge=1, alias="PERSONAL_COURSES")
     personal_documents: int = Field(default=5, ge=1, alias="PERSONAL_DOCUMENTS")
     personal_storage_mb: int = Field(default=50, ge=1, alias="PERSONAL_STORAGE_MB")

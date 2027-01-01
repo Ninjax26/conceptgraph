@@ -13,6 +13,7 @@ from app.core.database import AsyncSessionLocal
 from app.services.account_service import purge_old_usage
 from app.services.course_service import CourseService
 from app.services.document_processing_service import document_processing_service
+from app.services.feedback_service import purge_old_reports
 from app.services.graph_continuation_service import GraphContinuationService
 from app.services.storage_service import ObjectStorageError, StorageService, storage_service
 from app.services.upload_service import UploadService
@@ -200,6 +201,7 @@ class DemoRetentionService:
             try:
                 async with AsyncSessionLocal() as session:
                     await purge_old_usage(session)
+                    await purge_old_reports(session)
             except asyncio.CancelledError:
                 raise
             except Exception:

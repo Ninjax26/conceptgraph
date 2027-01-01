@@ -38,6 +38,12 @@ The startup schema adds `workspace_courses` and `workspace_usage`. Existing cour
 
 One active PDF job is allowed per account. Daily counters reset at midnight UTC. Deleting a PDF frees storage without refunding daily usage. Existing global storage, queue and provider caps still apply. Per-minute request limits follow the account. Anonymous and rejected requests are counted per client address. The account totals are available at `GET /api/v1/auth/usage` with a verified bearer token.
 
+## Ratings and reports
+
+`PUT /api/v1/feedback/{answer_id}` stores a vote in `answer_feedback`. Text is stored only with a report the person chose to send. Deleting a cited PDF, the course or the account removes it, and a sweep removes report text after 90 days. Votes stay until the account is deleted.
+
+To read them, open your account page, copy **Account ID** and set it as `OWNER_ACCOUNT_ID` on the API service. A Feedback page then appears in your sidebar. Everyone else gets a 404. Your own votes are counted apart from other people's. The reader is never told who wrote a report.
+
 ## Verification and rollback
 
 Run `python -m unittest discover -s tests`, `npm run test:frontend` and `npm run build`. For database coverage start disposable PostgreSQL on port 58672 with a private Unix socket directory and no network listener. Set `CG_TEST_SOCKET` to that directory. The tests use randomly named schemas in the local postgres database and remove them when finished. They check signed test identities, duplicate filenames, cross-account access, retrieval scope, admission races, retention and deletion with simulated storage and providers.

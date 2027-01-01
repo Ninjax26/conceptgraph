@@ -215,7 +215,7 @@ export interface ReadinessStatus {
   processing_role?: "combined" | "api";
 }
 
-async function fetchWithTimeout(url: string, options: RequestInit & { timeout?: number } = {}) {
+export async function fetchWithTimeout(url: string, options: RequestInit & { timeout?: number } = {}) {
   const { timeout = 30000, ...requestOptions } = options;
   const controller = new AbortController();
   const id = setTimeout(() => controller.abort(), timeout);

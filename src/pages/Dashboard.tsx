@@ -1,6 +1,6 @@
 import { FormEvent, lazy, Suspense, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
-  AlertTriangle, ArrowUp, ChevronsLeft, ChevronsRight, FileText, GitCompareArrows, Library, Loader2, LogOut, Menu, MessageSquareText,
+  AlertTriangle, ArrowUp, ChevronsLeft, ChevronsRight, FileText, GitCompareArrows, Library, Loader2, LogOut, Menu, MessageCircleQuestion, MessageSquareText,
   Network, Settings2, Trash2, UploadCloud, X,
 } from "lucide-react";
 
@@ -16,6 +16,7 @@ import { Dialog, EmptyState, Kbd, Segmented, Spinner, Tabs } from "../components
 import { CompareModes } from "../components/workspace/CompareModes";
 import { LibraryView, type QueueFilter, type UploadJob } from "../components/workspace/LibraryView";
 import { MODE_LABEL, ResultView } from "../components/workspace/ResultView";
+import { FeedbackView } from "../components/workspace/FeedbackView";
 import { SystemView } from "../components/workspace/SystemView";
 import { buildGraphElements } from "../lib/graphElements";
 import { useMediaQuery } from "../lib/hooks";
@@ -44,8 +45,8 @@ import {
 
 const ConceptGraphCanvas = lazy(() => import("../components/ConceptGraphCanvas"));
 
-type View = "ask" | "library" | "revisions" | "system" | "account";
-const VIEWS: View[] = ["ask", "library", "revisions", "system", "account"];
+type View = "ask" | "library" | "revisions" | "system" | "account" | "feedback";
+const VIEWS: View[] = ["ask", "library", "revisions", "system", "account", "feedback"];
 
 function initialView(): View {
   const value = new URLSearchParams(window.location.search).get("view");
@@ -577,6 +578,7 @@ export default function Dashboard(): JSX.Element {
       <ResultView
         response={response}
         question={response ? answeredQuestion : pendingQuestion}
+        courseId={courseId}
         isLoading={isLoading}
         loadingMode={retrievalMode}
         queryStage={queryStage}
@@ -625,7 +627,7 @@ export default function Dashboard(): JSX.Element {
     </div>
   ) : (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="shrink-0 border-b border-line bg-canvas px-3 pb-[7px] pt-1.5">
+      <div className="shrink-0 border-b border-line bg-canvas px-3 pb-[7px] pt-1.5 max-[350px]:px-1 max-[350px]:[&_button]:px-1.5">
         <Tabs
           label="Workspace view"
           idPrefix="narrow"
@@ -653,6 +655,7 @@ export default function Dashboard(): JSX.Element {
     { value: "library", label: "Library", icon: Library, badge: queueMetrics.active || undefined },
     { value: "revisions", label: "Revisions", icon: GitCompareArrows },
     { value: "system", label: "System", icon: Settings2 },
+    ...(usage?.owner ? [{ value: "feedback" as const, label: "Feedback", icon: MessageCircleQuestion }] : []),
   ];
   const compact = rail && !drawerOpen;
   const sidebar = (
@@ -786,7 +789,7 @@ export default function Dashboard(): JSX.Element {
     </nav>
   );
 
-  const viewTitle = { ask: "Ask", library: "Library", revisions: "Revisions", system: "System", account: "Account" }[view];
+  const viewTitle = { ask: "Ask", library: "Library", revisions: "Revisions", system: "System", account: "Account", feedback: "Feedback" }[view];
 
   return (
     <div className="flex h-[calc(100dvh-56px)] min-h-[560px]">
@@ -906,6 +909,11 @@ export default function Dashboard(): JSX.Element {
             </div>
           ) : null}
           {view === "account" ? <div className="scroll-pane h-full"><AccountView onLibrary={() => setView("library")} /></div> : null}
+          {view === "feedback" ? (
+            <div className="scroll-pane h-full [scrollbar-gutter:auto]">
+              {usage?.owner ? <FeedbackView /> : <div className="p-8"><EmptyState icon={MessageCircleQuestion} title="This page is for the site's developer" detail="You can rate any answer from the Ask page." /></div>}
+            </div>
+          ) : null}
           {view === "system" ? (
             <div className="scroll-pane h-full [scrollbar-gutter:auto]">
               <SystemView

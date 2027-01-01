@@ -563,7 +563,10 @@ class UploadService:
                     DocumentUpload.course_uuid == course_uuid
                 )
             )
-            if int(remaining.scalar_one()) == 0:
+            last = int(remaining.scalar_one()) == 0
+            from app.services.feedback_service import forget_document
+            await forget_document(session, course_uuid, upload_id, whole_course=last)
+            if last:
                 course_result = await session.execute(
                     select(Course).where(Course.id == course_uuid)
                 )

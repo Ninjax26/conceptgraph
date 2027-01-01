@@ -52,6 +52,7 @@ export function AccountView({ onLibrary }: { onLibrary: () => void }): JSX.Eleme
             ["Who can see it", "Other people using ConceptGraph can't open your PDFs, answers or concept maps. The developer runs the servers they are stored on."],
             ["Who processes it", "Document text and questions go to AI providers to index, rank and answer. Your name and email are not sent to them."],
             ["How long it stays", "PDFs stay until you delete them. Signing out doesn't remove anything."],
+            ["Ratings", "Rating an answer saves only right or wrong. Your question, the answer and the names of its sources go to the developer only if you press Send, and are deleted after 90 days."],
           ].map(([term, detail]) => (
             <div key={term} className="grid gap-1 py-3.5 sm:grid-cols-[11rem_1fr] sm:gap-4">
               <dt className="font-medium">{term}</dt>
@@ -60,6 +61,13 @@ export function AccountView({ onLibrary }: { onLibrary: () => void }): JSX.Eleme
           ))}
         </dl>
         <p className="mt-3 text-[13px] text-ink-muted"><a className="underline underline-offset-2 hover:text-ink" href="/privacy.html">Privacy policy</a></p>
+        {usage.account_id ? (
+          <details className="mt-3 text-[13px] text-ink-muted">
+            <summary className="cursor-pointer hover:text-ink">Account ID</summary>
+            <p className="mt-2">Identifies your workspace on the server. It can't be used to sign in.</p>
+            <code className="mt-1.5 block select-all break-all rounded-md bg-surface-muted px-3 py-2 font-mono text-[12px] text-ink">{usage.account_id}</code>
+          </details>
+        ) : null}
       </section>
 
       {deleteAccount ? <DeleteAccount documents={used.documents} processing={used.pending > 0} onDelete={deleteAccount} /> : null}
