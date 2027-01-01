@@ -1,0 +1,37 @@
+# Free Neo4j databases pause after three days without activity, and a paused one
+# is deleted after about a month. Waking the API once a day makes it write a
+# small marker to Neo4j (see keep_graph_awake_once). A failed run emails you.
+# Once a day only: more often would use up the free Postgres compute hours.
+name: Keep the graph database awake
+
+on:
+  schedule:
+    - cron: "17 21 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  wake:
+    if: github.repository == 'Ninjax26/conceptgraph'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Wake the API and check its graph database
+        env:
+          READY: https://conceptgraph-api.onrender.com/api/v1/ready
+        run: |
+          answer() { curl --silent --show-error --fail --max-time 90 "$READY"; }
+          # A sleeping free server needs a minute or two to start.
+          for attempt in 1 2 3 4 5 6; do
+            if answer > /dev/null; then break; fi
+            if [ "$attempt" = 6 ]; then echo "::error::The API did not start."; exit 1; fi
+            sleep 30
+          done
+          # Leave time for the marker, and for a slow first connection.
+          for attempt in 1 2 3; do
+            sleep 45
+            if answer | jq --exit-status '.graph_available == true' > /dev/null; then echo "The graph database is awake."; exit 0; fi
+          done
+          echo "::error::Neo4j is unreachable. Open https://console.neo4j.io and press Resume."
+          exit 1

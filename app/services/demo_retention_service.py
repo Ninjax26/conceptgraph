@@ -172,8 +172,24 @@ class DemoRetentionService:
                 logger.exception("Deleted vector cleanup failed upload=%s", upload_id)
         return checked
 
+    async def keep_graph_awake_once(self) -> None:
+        """Write one small marker, because free Neo4j databases pause after three idle days.
+
+        It carries no course data and no Concept label, so no query or count sees it.
+        """
+        async with self.ingestion_service.graph_driver.session() as session:
+            result = await session.run(
+                "MERGE (beat:ServiceHeartbeat {id: 'conceptgraph'}) SET beat.at = datetime()")
+            await result.consume()
+
     async def _cleanup_loop(self) -> None:
         while not self._stop.is_set():
+            try:
+                await asyncio.wait_for(self.keep_graph_awake_once(), timeout=30)
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                logger.warning("The graph database could not be kept awake (%s)", type(exc).__name__)
             try:
                 resumed = await self.resume_pending_deletions_once()
                 if resumed:
