@@ -12,6 +12,10 @@ export function retrievalSummary(metadata: GraphMetadata): string {
 }
 
 export function graphEmptyState(metadata: GraphMetadata | undefined, available: boolean | null, status: GraphStatus | null | undefined) {
+  if (metadata?.filter_reason === "map_not_saved") return {
+    title: "This map was too large to save",
+    detail: "The answer and its sources are complete. Ask the question again to see the map.",
+  };
   if (available === false) return {
     title: "Graph service offline",
     detail: "Neo4j is unavailable right now. Existing relationships cannot load, and new graph builds should wait until the service is restored.",

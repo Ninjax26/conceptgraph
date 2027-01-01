@@ -102,6 +102,8 @@ export interface QueryResponse {
     evidence_count: number;
     reason: string;
   };
+  /** Set when the answer was saved and can be reopened. */
+  answer_id?: string | null;
   generation_metadata: {
     provider_used: "groq" | "gemini" | "cerebras" | "evidence_fallback" | "course_overview" | "not_attempted";
     failover_used: boolean;
@@ -341,6 +343,7 @@ export async function sendQuery(
   courseId: string,
   retrievalMode: RetrievalMode = "two_hop",
   progress?: QueryProgress,
+  save = true,
 ): Promise<QueryResponse> {
   const response = await fetchWithTimeout(`${API_BASE_URL}/query`, {
     method: "POST",
@@ -352,6 +355,7 @@ export async function sendQuery(
       question,
       course_id: courseId,
       retrieval_mode: retrievalMode,
+      save,
     }),
     timeout: 60000,
     signal: typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(60000) : undefined,

@@ -4,6 +4,8 @@ type Counts = Record<"documents" | "courses" | "source_bytes" | "pages" | "quest
 /** Retries are absent while an older API release is still running. */
 export type Usage = Record<"used" | "limits", Counts & { retries?: number }> & {
   account_id?: string;
+  /** The API can save answers. Absent while an older release is still running. */
+  saves_answers?: boolean;
   /** This account runs the site and can read feedback reports. */
   owner?: boolean;
 };

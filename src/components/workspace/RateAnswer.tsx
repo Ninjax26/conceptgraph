@@ -34,7 +34,7 @@ export function RateAnswer({ response, question, courseId, kind }: {
   const { usage } = useReviewerSession();
   // Absent for shared demos and while an older API release is still running.
   if (!usage?.account_id || !courseId) return null;
-  if (!ratings.has(response)) ratings.set(response, { id: crypto.randomUUID() });
+  if (!ratings.has(response)) ratings.set(response, { id: response.answer_id ?? crypto.randomUUID() });
   return <Rate key={ratings.get(response)!.id} rating={ratings.get(response)!} {...{ response, question, courseId, kind }} />;
 }
 

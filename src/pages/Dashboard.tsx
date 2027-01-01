@@ -1,6 +1,6 @@
 import { FormEvent, lazy, Suspense, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
-  AlertTriangle, ArrowUp, ChevronsLeft, ChevronsRight, FileText, GitCompareArrows, Library, Loader2, LogOut, Menu, MessageCircleQuestion, MessageSquareText,
+  AlertTriangle, ArrowUp, Bookmark, ChevronsLeft, ChevronsRight, FileText, GitCompareArrows, Library, Loader2, LogOut, Menu, MessageCircleQuestion, MessageSquareText,
   Network, Settings2, Trash2, UploadCloud, X,
 } from "lucide-react";
 
@@ -17,6 +17,7 @@ import { CompareModes } from "../components/workspace/CompareModes";
 import { LibraryView, type QueueFilter, type UploadJob } from "../components/workspace/LibraryView";
 import { MODE_LABEL, ResultView } from "../components/workspace/ResultView";
 import { FeedbackView } from "../components/workspace/FeedbackView";
+import { SavedView } from "../components/workspace/SavedView";
 import { SystemView } from "../components/workspace/SystemView";
 import { buildGraphElements } from "../lib/graphElements";
 import { useMediaQuery } from "../lib/hooks";
@@ -42,11 +43,12 @@ import {
   removeUpload,
   sendQuery,
 } from "../services/api";
+import { listAnswers, readAnswer, type SavedList } from "../services/savedAnswers";
 
 const ConceptGraphCanvas = lazy(() => import("../components/ConceptGraphCanvas"));
 
-type View = "ask" | "library" | "revisions" | "system" | "account" | "feedback";
-const VIEWS: View[] = ["ask", "library", "revisions", "system", "account", "feedback"];
+type View = "ask" | "saved" | "library" | "revisions" | "system" | "account" | "feedback";
+const VIEWS: View[] = ["ask", "saved", "library", "revisions", "system", "account", "feedback"];
 
 function initialView(): View {
   const value = new URLSearchParams(window.location.search).get("view");
@@ -60,7 +62,8 @@ export default function Dashboard(): JSX.Element {
   const outOfQuestions = questionsLeft === 0;
   const [requestedView, setViewState] = useState<View>(initialView);
   // The account page exists only for personal accounts.
-  const view: View = requestedView === "account" && !usage ? "ask" : requestedView;
+  const savesAnswers = Boolean(usage?.saves_answers);
+  const view: View = requestedView === "account" && !usage || requestedView === "saved" && !savesAnswers ? "ask" : requestedView;
   const [question, setQuestion] = useState("");
   const [retrievalMode, setRetrievalMode] = useState<RetrievalMode>("two_hop");
   const [courseId, setCourseId] = useState("");
@@ -108,6 +111,14 @@ export default function Dashboard(): JSX.Element {
 
   const graphElements = useMemo(() => buildGraphElements(response?.graph_context ?? []), [response]);
   const selectedCourse = courses.find((course) => course.course_id === courseId);
+  const [saved, setSaved] = useState<SavedList | null>(null);
+  const [savedError, setSavedError] = useState("");
+  const savedVersion = useRef(0);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  // The answer named in the address, so a refresh or the Back button brings it back.
+  const firstAnswer = useRef(savesAnswers ? new URLSearchParams(window.location.search).get("answer") : null);
+  const [opening, setOpening] = useState<string | null>(firstAnswer.current);
+
   const starterKey = selectedCourse && selectedCourse.ready_documents > 0
     ? `${selectedCourse.course_id}:${selectedCourse.ready_documents}:${selectedCourse.graph_node_count}` : "";
   // null while loading; an empty list means the course has no concept map to draw from.
@@ -165,6 +176,59 @@ export default function Dashboard(): JSX.Element {
     const url = new URL(window.location.href);
     if (next === "ask") url.searchParams.delete("view"); else url.searchParams.set("view", next);
     window.history.replaceState(window.history.state, "", url);
+  }
+
+  async function refreshSaved(): Promise<void> {
+    if (!savesAnswers) return;
+    const version = ++savedVersion.current;
+    try {
+      const next = await listAnswers();
+      if (version !== savedVersion.current) return;
+      setSaved(next);
+      setSavedError("");
+    } catch (requestError) {
+      if (version === savedVersion.current) setSavedError(requestError instanceof Error ? cleanError(requestError.message) : "Your saved questions couldn't be loaded.");
+    }
+  }
+
+  function changeSaved(next: SavedList): void {
+    savedVersion.current += 1;
+    const shown = response?.answer_id;
+    if (shown && saved?.answers.some((item) => item.id === shown) && !next.answers.some((item) => item.id === shown)) setResponse(null);
+    setSaved(next);
+  }
+
+  async function openSaved(id: string, show = true): Promise<void> {
+    const version = ++requestVersion.current;
+    setIsLoading(false);
+    setOpening(id);
+    setError(null);
+    try {
+      const answer = await readAnswer(id);
+      if (version !== requestVersion.current) return;
+      const mode = answer.response.graph_metadata.requested_mode;
+      setCourseId(answer.course_id);
+      setQueryError(null);
+      setActiveCitation(null);
+      setAnsweredQuestion(answer.question);
+      setPendingQuestion(answer.question);
+      if (mode) setAnsweredMode(mode);
+      setSavedAt(answer.saved_at);
+      setResponse(answer.response);
+      setRightTab("sources");
+      setNarrowTab("answer");
+      if (show) {
+        setView("ask");
+        window.requestAnimationFrame(() => document.getElementById("answer-question")?.focus({ preventScroll: true }));
+      }
+    } catch (requestError) {
+      if (version !== requestVersion.current) return;
+      const message = requestError instanceof Error ? requestError.message : "That answer couldn't be opened.";
+      await refreshSaved();
+      if (show && view === "saved") setSavedError(cleanError(message)); else setError(message);
+    } finally {
+      setOpening((current) => current === id ? null : current);
+    }
   }
 
   async function refreshUploads(cursor: string | null = uploadCursorRef.current): Promise<boolean> {
@@ -240,7 +304,20 @@ export default function Dashboard(): JSX.Element {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => { if (view === "saved" || !saved) void refreshSaved(); }, [view === "saved"]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
+    const id = response?.answer_id;
+    if (opening) return;
+    const url = new URL(window.location.href);
+    if ((url.searchParams.get("answer") ?? "") === (id ?? "")) return;
+    if (id) url.searchParams.set("answer", id); else url.searchParams.delete("answer");
+    window.history.replaceState(window.history.state, "", url);
+  }, [response?.answer_id, opening]);
+
+  useEffect(() => {
+    // A saved answer stays open while its course is being prepared again.
+    if (savedAt && response && courses.some((course) => course.course_id === courseId)) return;
     const selectedCourseIsReady = courses.some((course) => course.course_id === courseId && course.ready_documents > 0);
     if (!selectedCourseIsReady) {
       const readyCourse = [...courses]
@@ -249,6 +326,19 @@ export default function Dashboard(): JSX.Element {
       selectCourse(readyCourse?.course_id ?? "");
     }
   }, [courseId, courses]);
+
+  // After the effect above has picked a course, so that it can't close the answer again.
+  useEffect(() => {
+    const id = firstAnswer.current;
+    if (!id || isRefreshing) return;
+    if (courses.length) {
+      firstAnswer.current = null;
+      void openSaved(id, false);
+    } else if (!error) {
+      firstAnswer.current = null;
+      setOpening(null);
+    }
+  }, [courses, isRefreshing]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const pending = uploadJobs.filter((job) => job.status === "active");
@@ -366,6 +456,7 @@ export default function Dashboard(): JSX.Element {
       await removeUpload(job.upload_id);
       setUploadJobs((current) => current.filter((item) => item.upload_id !== job.upload_id));
       if (job.course_id === courseId) setResponse(null);
+      void refreshSaved();
       setSelectedPreview(null);
       setDeleteTarget(null);
       await refreshUploads();
@@ -381,6 +472,7 @@ export default function Dashboard(): JSX.Element {
     setIsLoading(true);
     setQueryError(null);
     setResponse(null);
+    setSavedAt(null);
     setActiveCitation(null);
     setQueryStage("");
     setPendingQuestion(submittedQuestion);
@@ -402,6 +494,7 @@ export default function Dashboard(): JSX.Element {
       setAnsweredQuestion(submittedQuestion);
       setAnsweredMode(mode);
       setRightTab(result.sources.length ? "sources" : "map");
+      if (result.answer_id) void refreshSaved();
       void getProviderStatus().then(setProviderStatus).catch(() => undefined);
     } catch (requestError) {
       if (version !== requestVersion.current) return;
@@ -575,7 +668,7 @@ export default function Dashboard(): JSX.Element {
           <button type="button" className="icon-btn -my-1 h-7 w-7" aria-label="Dismiss message" onClick={() => setError(null)}><X className="h-3.5 w-3.5" aria-hidden="true" /></button>
         </p>
       ) : null}
-      <ResultView
+      {opening && !isLoading && !response ? <div className="grid h-full min-h-[240px] place-items-center"><Spinner label="Opening your saved answer" /></div> : <ResultView
         response={response}
         question={response ? answeredQuestion : pendingQuestion}
         courseId={courseId}
@@ -592,7 +685,12 @@ export default function Dashboard(): JSX.Element {
         onUpload={() => setIsUploadModalOpen(true)}
         preparing={queueMetrics.active > 0}
         onStarter={(text) => { setQuestion(text); window.requestAnimationFrame(() => document.getElementById("question")?.focus()); }}
-      />
+        savedAt={savedAt}
+        onAskAgain={outOfQuestions || !courseReady(courseId) ? undefined : () => void runQuery(answeredQuestion, answeredMode)}
+        recent={(saved?.answers ?? []).filter((item) => item.course_id === courseId).slice(0, 3)}
+        onOpenSaved={(id) => void openSaved(id)}
+        onAllSaved={() => setView("saved")}
+      />}
       {response && answeredQuestion && response.generation_metadata.provider_used !== "course_overview" ? (
         <div className="mx-auto -mt-6 w-full max-w-[46rem] px-5 pb-10 sm:px-8">
           <CompareModes question={answeredQuestion} courseId={courseId} existing={{ mode: answeredMode, result: response }} />
@@ -652,6 +750,7 @@ export default function Dashboard(): JSX.Element {
 
   const navItems: Array<{ value: View; label: string; icon: typeof Library; badge?: number }> = [
     { value: "ask", label: "Ask", icon: MessageSquareText },
+    ...(savesAnswers ? [{ value: "saved" as const, label: "Saved", icon: Bookmark }] : []),
     { value: "library", label: "Library", icon: Library, badge: queueMetrics.active || undefined },
     { value: "revisions", label: "Revisions", icon: GitCompareArrows },
     { value: "system", label: "System", icon: Settings2 },
@@ -789,7 +888,7 @@ export default function Dashboard(): JSX.Element {
     </nav>
   );
 
-  const viewTitle = { ask: "Ask", library: "Library", revisions: "Revisions", system: "System", account: "Account", feedback: "Feedback" }[view];
+  const viewTitle = { ask: "Ask", saved: "Saved", library: "Library", revisions: "Revisions", system: "System", account: "Account", feedback: "Feedback" }[view];
 
   return (
     <div className="flex h-[calc(100dvh-56px)] min-h-[560px]">
@@ -906,6 +1005,12 @@ export default function Dashboard(): JSX.Element {
                   <div className="panel mt-6"><EmptyState icon={GitCompareArrows} title="No searchable course" detail="Upload two versions of a PDF to the same course, then compare them here." /></div>
                 )}
               </div>
+            </div>
+          ) : null}
+          {view === "saved" ? (
+            <div className="scroll-pane h-full [scrollbar-gutter:auto]">
+              <SavedView saved={saved} error={savedError} opening={opening} onOpen={(id) => void openSaved(id)} onChange={changeSaved}
+                onRetry={() => void refreshSaved()} onAsk={() => setView("ask")} />
             </div>
           ) : null}
           {view === "account" ? <div className="scroll-pane h-full"><AccountView onLibrary={() => setView("library")} /></div> : null}

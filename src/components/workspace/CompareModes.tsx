@@ -47,7 +47,7 @@ export function CompareModes({ question, courseId, existing }: {
     for (const mode of pending) {
       setColumns((value) => ({ ...value, [mode]: { status: "running" } }));
       try {
-        const result = await sendQuery(question, courseId, mode);
+        const result = await sendQuery(question, courseId, mode, undefined, false);
         if (current !== version.current) return;
         setColumns((value) => ({ ...value, [mode]: { status: "done", result } }));
       } catch (error) {

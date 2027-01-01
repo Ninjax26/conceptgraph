@@ -52,6 +52,7 @@ export function AccountView({ onLibrary }: { onLibrary: () => void }): JSX.Eleme
             ["Who can see it", "Other people using ConceptGraph can't open your PDFs, answers or concept maps. The developer runs the servers they are stored on."],
             ["Who processes it", "Document text and questions go to AI providers to index, rank and answer. Your name and email are not sent to them."],
             ["How long it stays", "PDFs stay until you delete them. Signing out doesn't remove anything."],
+            ["Saved questions", "Your latest 100 answers are kept so you can reopen them. Delete them or turn saving off on the Saved page. Deleting a PDF removes the answers that cite it."],
             ["Ratings", "Rating an answer saves only right or wrong. Your question, the answer and the names of its sources go to the developer only if you press Send, and are deleted after 90 days."],
           ].map(([term, detail]) => (
             <div key={term} className="grid gap-1 py-3.5 sm:grid-cols-[11rem_1fr] sm:gap-4">

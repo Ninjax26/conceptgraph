@@ -6,12 +6,14 @@ import {
 
 import { AnswerBody, CitationRow, SourceList, type EvidenceSource } from "@/components/evidence";
 import { RateAnswer } from "@/components/workspace/RateAnswer";
+import { savedDay } from "@/components/workspace/SavedView";
 import { Stack } from "@/components/table/Stack";
 import { IndeterminateBar, StatusBadge } from "@/components/ui/primitives";
 import { isRefusal } from "@/lib/citations";
 import { retrievalSummary } from "@/lib/retrievalStatus";
 import { cleanError, formatProviderReason } from "@/lib/uploadLabels";
 import type { CourseSummary, QueryResponse, RetrievalMode } from "@/services/api";
+import type { SavedQuestion } from "@/services/savedAnswers";
 
 export const MODE_LABEL: Record<string, string> = {
   vector_only: "Vector only",
@@ -29,6 +31,7 @@ const EVIDENCE_LABEL: Record<QueryResponse["confidence"]["level"], { label: stri
 
 export function ResultView({
   response, question, courseId, isLoading, loadingMode, queryStage, error, onRetry, sources, activeCitation, onCitation, course, starters, onStarter, onUpload, preparing,
+  savedAt, onAskAgain, recent, onOpenSaved, onAllSaved,
 }: {
   response: QueryResponse | null;
   question: string;
@@ -47,10 +50,17 @@ export function ResultView({
   onUpload: () => void;
   /** A PDF is being processed and nothing is searchable yet. */
   preparing: boolean;
+  /** Set when this answer was reopened rather than just written. */
+  savedAt: string | null;
+  /** Absent when today's questions are used up. */
+  onAskAgain?: () => void;
+  recent: SavedQuestion[];
+  onOpenSaved: (id: string) => void;
+  onAllSaved: () => void;
 }): JSX.Element {
   if (isLoading && !response) return <LoadingState stage={queryStage} question={question} mode={loadingMode} />;
   if (error && !response) return <ErrorState error={error} onRetry={onRetry} />;
-  if (!response) return <WelcomeState course={course} starters={starters} onStarter={onStarter} onUpload={onUpload} preparing={preparing} />;
+  if (!response) return <WelcomeState course={course} starters={starters} onStarter={onStarter} onUpload={onUpload} preparing={preparing} recent={recent} onOpenSaved={onOpenSaved} onAllSaved={onAllSaved} />;
 
   const refused = isRefusal(response.answer, response.sources.length) || response.confidence.level === "insufficient" && response.sources.length === 0;
   const meta = response.graph_metadata;
@@ -68,7 +78,7 @@ export function ResultView({
       className="mx-auto w-full max-w-[46rem] px-5 pb-10 pt-7 sm:px-8"
       aria-labelledby="answer-question"
     >
-      <h2 id="answer-question" className="font-serif text-[clamp(26px,2.7vw,38px)] font-medium leading-[1.12] tracking-[-0.018em]">{question}</h2>
+      <h2 id="answer-question" tabIndex={-1} className="outline-none font-serif text-[clamp(26px,2.7vw,38px)] font-medium leading-[1.12] tracking-[-0.018em]">{question}</h2>
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
         {overview ? <StatusBadge tone="accent" icon={FileSearch} title="No AI wrote this answer">Quoted from your PDFs</StatusBadge> : <StatusBadge tone="neutral" icon={GitBranch} title="Retrieval mode actually used">
           {MODE_LABEL[actualMode ?? ""] ?? "Retrieval"}{fellBack ? " (fallback)" : ""}
@@ -78,6 +88,12 @@ export function ResultView({
         {fallbackAnswer ? <StatusBadge tone="info" icon={Info}>Excerpts, not a generated answer</StatusBadge> : null}
       </div>
 
+      {savedAt ? (
+        <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] leading-6 text-ink-muted">
+          Saved {/day$/.test(savedDay(savedAt)) ? savedDay(savedAt).toLowerCase() : `on ${savedDay(savedAt)}`}. PDFs added since then aren't part of it.
+          {onAskAgain ? <button type="button" className="btn-ghost btn-sm -my-1" onClick={onAskAgain}><RotateCw className="h-3.5 w-3.5" aria-hidden="true" /> Ask again</button> : null}
+        </p>
+      ) : null}
       {error ? <p role="alert" className="mt-4 rounded-md bg-danger-soft px-3 py-2 text-sm text-danger">{cleanError(error)}</p> : null}
 
       {refused ? (
@@ -243,7 +259,10 @@ function ErrorState({ error, onRetry }: { error: string; onRetry: () => void }):
   );
 }
 
-function WelcomeState({ course, starters, onStarter, onUpload, preparing }: { course: CourseSummary | undefined; starters: string[] | null; onStarter: (text: string) => void; onUpload: () => void; preparing: boolean }): JSX.Element {
+function WelcomeState({ course, starters, onStarter, onUpload, preparing, recent, onOpenSaved, onAllSaved }: {
+  course: CourseSummary | undefined; starters: string[] | null; onStarter: (text: string) => void; onUpload: () => void; preparing: boolean;
+  recent: SavedQuestion[]; onOpenSaved: (id: string) => void; onAllSaved: () => void;
+}): JSX.Element {
   return (
     <div className="mx-auto flex w-full max-w-[46rem] flex-col px-5 pb-10 pt-9 sm:px-8 sm:pt-12">
       <div className="flex items-start gap-8 sm:gap-12">
@@ -268,6 +287,25 @@ function WelcomeState({ course, starters, onStarter, onUpload, preparing }: { co
       </div>
       {course ? (
         <>
+          {recent.length ? (
+            <section className="mt-10" aria-labelledby="recent-questions">
+              <div className="flex items-baseline justify-between gap-4">
+                <h3 id="recent-questions" className="text-[14px] font-semibold">Your last questions</h3>
+                <button type="button" onClick={onAllSaved} className="text-[13px] text-accent underline underline-offset-2">All saved questions</button>
+              </div>
+              <ul className="mt-1.5 divide-y divide-line border-b border-line">
+                {recent.map((saved) => (
+                  <li key={saved.id}>
+                    <button type="button" onClick={() => onOpenSaved(saved.id)} className="group flex w-full items-baseline justify-between gap-4 py-3.5 text-left">
+                      <span className="line-clamp-2 min-w-0 break-words font-serif text-[20px] leading-snug transition-colors duration-100 group-hover:text-accent">{saved.question}</span>
+                      <span className="shrink-0 text-[13px] text-ink-muted">{savedDay(saved.saved_at)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-3 text-meta text-ink-muted">Opening one shows the saved answer. It doesn't use one of today's questions.</p>
+            </section>
+          ) : null}
           {starters === null || starters.length ? <>
           <p className="mt-10 text-[14px] font-semibold">Questions from your concept map</p>
           <div className="mt-1.5 divide-y divide-line border-b border-line" aria-busy={starters === null}>
