@@ -4,9 +4,10 @@ import remarkGfm from "remark-gfm";
 import { ArrowUpRight } from "lucide-react";
 
 import { linkCitations, parseCitationHref } from "@/lib/citations";
-import { formatMath } from "@/lib/math";
+import { formatMath, markedFormula } from "@/lib/math";
 import { cn } from "@/lib/utils";
 
+import { Formula } from "@/components/Formula";
 import { CitationMarker, pageLabel, type EvidenceSource } from "@/components/citation-marker";
 
 export { CitationMarker, pageLabel };
@@ -29,6 +30,10 @@ const ANSWER_COMPONENTS: Components = {
     if (citation) return <LinkedCitation index={citation.index} />;
     const external = href?.startsWith("http");
     return <a href={href} {...props} {...(external ? { target: "_blank", rel: "noreferrer noopener" } : {})}>{children}</a>;
+  },
+  code: ({ node: _node, children, ...props }) => {
+    const formula = typeof children === "string" ? markedFormula(children) : null;
+    return formula ? <Formula {...formula} /> : <code {...props}>{children}</code>;
   },
   table: ({ node: _node, ...props }) => (
     <div className="my-4 overflow-x-auto rounded-lg border border-line">

@@ -200,6 +200,21 @@
 .answer-prose :where(blockquote) { @apply border-l-2 border-line-control pl-3 text-ink-secondary; }
 .answer-prose > :first-child { margin-top: 0; }
 
+/* Formulas. Most computers and iPhones have one of these maths fonts; the file is fetched only when neither is there. */
+@font-face {
+  font-family: "Formula";
+  src: local("STIX Two Math"), local("STIXTwoMath-Regular"), local("Cambria Math"), url("./assets/fonts/stix-two-math-subset.woff2") format("woff2");
+  font-display: swap;
+}
+.formula math { font-family: "Formula", "STIX Two Math", "Cambria Math", math; font-size: 1.08em; font-style: normal; font-weight: 400; }
+.formula-display math { font-size: 1.18em; }
+.formula-display { display: inline-block; margin-block: 0.4em; }
+.formula-wide { display: block; max-width: 100%; overflow-x: auto; overflow-y: hidden; padding-block: 0.3em; scrollbar-width: thin; }
+.formula-wide:focus-visible { @apply rounded outline-none ring-2 ring-accent/40; }
+.formula mtd { padding: 0.2em 0.45em; }
+.formula .formula-align mtd { padding-inline: 0; }
+.formula .formula-left mtd:first-child { padding-left: 0.1em; }
+
 @keyframes skeleton-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
 @keyframes rise-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes indeterminate { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
