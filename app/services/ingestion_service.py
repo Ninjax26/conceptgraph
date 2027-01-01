@@ -60,6 +60,7 @@ from app.services.parser_service import DocumentChunk
 from app.services.provider_failover import provider_circuit_breaker
 from app.services.provider_metrics import record_provider_usage
 from app.services.shared_provider_service import observe_provider_call
+from app.services import prerequisite_links
 from app.services.retrieval_candidates import identifier_terms
 from app.services.graph_retry_policy import quota_retry_delay
 
@@ -460,6 +461,9 @@ class IngestionService:
                 elif linked is not None:
                     diagnostic(global_batch, "empty", "no_concepts")
 
+        if settings.graph_prerequisite_pass_enabled and not merged.provider_limited:
+            merged = await self._add_prerequisites(chunks, merged)
+
         return merged.model_copy(
             update={
                 "global_linking_attempted": global_attempted,
@@ -472,6 +476,81 @@ class IngestionService:
                 "batch_diagnostics": diagnostics,
             }
         )
+
+    async def _add_prerequisites(
+        self, chunks: Sequence[DocumentChunk], graph: GraphExtractionResponse,
+    ) -> GraphExtractionResponse:
+        """Add the learning order the document's own sentences show. Uses at most one answer."""
+        texts = [chunk.text for chunk in chunks
+                 if not _BACK_MATTER.match(str(chunk.metadata.get("section_heading") or ""))]
+        evidence = prerequisite_links.collect_evidence(texts, graph.nodes)
+        if not evidence:
+            return graph
+        request = prerequisite_links.request_text(evidence, graph.nodes)
+        try:
+            links = prerequisite_links.read_links(
+                await self._ask_prerequisites(request), evidence, graph.nodes, graph.relationships)
+        except Exception as exc:
+            # The map is complete without an order, so no failure here may cost it.
+            logger.warning("The prerequisite pass was skipped (%s)", type(exc).__name__)
+            return graph
+        return graph.model_copy(update={"relationships": [*graph.relationships, *links], "prerequisites_added": len(links)})
+
+    async def _ask_prerequisites(self, request: str) -> str:
+        """Ask the first graph provider that answers. Invalid answers are not asked for again."""
+        asks = {"groq": self._prerequisites_with_groq, "gemini": self._prerequisites_with_gemini,
+                "cerebras": self._prerequisites_with_cerebras}
+        error: Exception | None = None
+        # Gemini judged these sentences better in the comparison, and section
+        # extraction has just used Groq's small per-minute allowance.
+        route = sorted(self._graph_provider_route(), key=lambda name: name != "gemini")
+        for provider in route:
+            if not provider_circuit_breaker.is_available(provider):
+                continue
+            try:
+                answer = await observe_provider_call(
+                    provider, "graph_extraction", lambda ask=asks[provider]: ask(request),
+                    input_characters=len(request), failover=error is not None)
+                provider_circuit_breaker.record_success(provider)
+                return answer
+            except (RateLimitError, LLMProviderRateLimitError, APIConnectionError, APITimeoutError,
+                    InternalServerError, LLMProviderUnavailableError) as exc:
+                error = exc
+                provider_circuit_breaker.block(provider, settings.llm_failover_cooldown_seconds, exc)
+            except (BadRequestError, LLMProviderRequestError, LLMConfigurationError, AuthenticationError,
+                    PermissionDeniedError, GraphStructureError) as exc:
+                error = exc
+        raise error or LLMProviderUnavailableError("No graph-generation provider is available")
+
+    def _prerequisites_with_groq(self, request: str) -> str:
+        with Groq(api_key=settings.groq_api_key, timeout=settings.provider_timeout_seconds, max_retries=0) as client:
+            completion = client.chat.completions.create(**self._prerequisite_body(request, settings.groq_model))
+        usage = getattr(completion, "usage", None)
+        if usage is not None:
+            record_provider_usage(usage.prompt_tokens, usage.completion_tokens, usage.total_tokens)
+        return completion.choices[0].message.content or ""
+
+    def _prerequisites_with_cerebras(self, request: str) -> str:
+        body = self._prerequisite_body(request, settings.cerebras_model)
+        return cerebras_service.complete(body["messages"], max_tokens=body["max_completion_tokens"],
+                                         response_format=body["response_format"])
+
+    def _prerequisites_with_gemini(self, request: str) -> str:
+        return gemini_service.generate(
+            [prerequisite_links.PROMPT, request], json_mode=True, response_schema=prerequisite_links.SCHEMA,
+            max_output_tokens=prerequisite_links.OUTPUT_TOKENS, require_complete=True)
+
+    @staticmethod
+    def _prerequisite_body(request: str, model: str) -> dict:
+        return {
+            "model": model,
+            "messages": [{"role": "system", "content": prerequisite_links.PROMPT}, {"role": "user", "content": request}],
+            "temperature": 0,
+            "max_completion_tokens": prerequisite_links.OUTPUT_TOKENS,
+            "response_format": {"type": "json_schema", "json_schema": {
+                "name": "prerequisites", "strict": True, "schema": prerequisite_links.SCHEMA}},
+            **({"reasoning_effort": "low"} if "gpt-oss" in model else {}),
+        }
 
     @staticmethod
     def _graph_failure_category(exc: Exception) -> str:

@@ -103,6 +103,7 @@ class GraphExtractionResponse(BaseModel):
     global_linking_attempted: bool = False
     global_linking_succeeded: bool = False
     global_linking_processed: bool = False
+    prerequisites_added: int = Field(default=0, ge=0)
     failed_section_labels: list[StrictStr] = Field(default_factory=list)
     batch_diagnostics: list[GraphBatchDiagnostic] = Field(default_factory=list)
 

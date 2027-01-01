@@ -37,6 +37,7 @@ def graph_result_metadata(graph: GraphExtractionResponse) -> dict[str, Any]:
         "graph_global_linking_succeeded": graph.global_linking_succeeded,
         "graph_global_linking_processed": graph.global_linking_processed,
         "graph_relationship_pass_version": 4 if graph.global_linking_attempted else 0,
+        "graph_prerequisites_added": graph.prerequisites_added,
         "graph_checkpointed_batches": graph.batches_succeeded,
         "graph_failed_sections": graph.failed_section_labels,
         "graph_batch_diagnostics": [entry.model_dump(mode="json") for entry in graph.batch_diagnostics],

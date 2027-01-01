@@ -1,0 +1,405 @@
+[
+ {
+  "subject": "econ",
+  "provider": "gemini",
+  "tokens": 2378,
+  "pairs_returned": 25,
+  "links": [
+   {
+    "before": "price",
+    "after": "supply curve",
+    "holds_up": true
+   },
+   {
+    "before": "equilibrium quantity",
+    "after": "total surplus",
+    "holds_up": true
+   },
+   {
+    "before": "equilibrium price",
+    "after": "consumer surplus",
+    "holds_up": true
+   },
+   {
+    "before": "equilibrium price",
+    "after": "producer surplus",
+    "holds_up": true
+   },
+   {
+    "before": "quantity supplied",
+    "after": "supply curve",
+    "holds_up": true
+   },
+   {
+    "before": "quantity demanded",
+    "after": "shift in demand",
+    "holds_up": true
+   },
+   {
+    "before": "price",
+    "after": "price ceiling",
+    "holds_up": true
+   },
+   {
+    "before": "price",
+    "after": "price control",
+    "holds_up": true
+   },
+   {
+    "before": "price",
+    "after": "total surplus",
+    "holds_up": true
+   },
+   {
+    "before": "price",
+    "after": "consumer surplus",
+    "holds_up": true
+   },
+   {
+    "before": "price",
+    "after": "producer surplus",
+    "holds_up": true
+   }
+  ]
+ },
+ {
+  "subject": "phys",
+  "provider": "gemini",
+  "tokens": 2351,
+  "pairs_returned": 22,
+  "links": [
+   {
+    "before": "net work",
+    "after": "kinetic energy",
+    "holds_up": false
+   },
+   {
+    "before": "nonconservative force",
+    "after": "mechanical energy",
+    "holds_up": false
+   },
+   {
+    "before": "conservative force",
+    "after": "conservation of mechanical energy",
+    "holds_up": true
+   },
+   {
+    "before": "energy",
+    "after": "power",
+    "holds_up": true
+   },
+   {
+    "before": "friction",
+    "after": "nonconservative force",
+    "holds_up": false
+   },
+   {
+    "before": "power",
+    "after": "watt",
+    "holds_up": true
+   },
+   {
+    "before": "potential energy",
+    "after": "mechanical energy",
+    "holds_up": true
+   },
+   {
+    "before": "kinetic energy",
+    "after": "work-energy theorem",
+    "holds_up": true
+   },
+   {
+    "before": "energy",
+    "after": "nuclear energy",
+    "holds_up": true
+   }
+  ]
+ },
+ {
+  "subject": "psy",
+  "provider": "gemini",
+  "tokens": 2521,
+  "pairs_returned": 26,
+  "links": [
+   {
+    "before": "recall",
+    "after": "explicit memory",
+    "holds_up": true
+   },
+   {
+    "before": "recall",
+    "after": "proactive interference",
+    "holds_up": true
+   },
+   {
+    "before": "recall",
+    "after": "retroactive interference",
+    "holds_up": true
+   },
+   {
+    "before": "primary reinforcer",
+    "after": "secondary reinforcer",
+    "holds_up": true
+   },
+   {
+    "before": "recognition",
+    "after": "retrieval",
+    "holds_up": true
+   },
+   {
+    "before": "reinforcement",
+    "after": "variable ratio reinforcement schedule",
+    "holds_up": true
+   },
+   {
+    "before": "operant conditioning",
+    "after": "shaping",
+    "holds_up": true
+   },
+   {
+    "before": "operant conditioning",
+    "after": "observational learning",
+    "holds_up": true
+   },
+   {
+    "before": "recall",
+    "after": "false memory syndrome",
+    "holds_up": true
+   },
+   {
+    "before": "memory",
+    "after": "retrograde amnesia",
+    "holds_up": true
+   },
+   {
+    "before": "memory",
+    "after": "transience",
+    "holds_up": true
+   }
+  ]
+ },
+ {
+  "subject": "econ",
+  "provider": "groq",
+  "tokens": 4075,
+  "pairs_returned": 47,
+  "links": [
+   {
+    "before": "price",
+    "after": "supply curve",
+    "holds_up": true
+   },
+   {
+    "before": "price",
+    "after": "demand",
+    "holds_up": true
+   },
+   {
+    "before": "price",
+    "after": "price ceiling",
+    "holds_up": true
+   },
+   {
+    "before": "price",
+    "after": "price floor",
+    "holds_up": true
+   },
+   {
+    "before": "equilibrium quantity",
+    "after": "total surplus",
+    "holds_up": true
+   },
+   {
+    "before": "equilibrium price",
+    "after": "consumer surplus",
+    "holds_up": true
+   },
+   {
+    "before": "equilibrium price",
+    "after": "producer surplus",
+    "holds_up": true
+   },
+   {
+    "before": "equilibrium",
+    "after": "price ceiling",
+    "holds_up": true
+   },
+   {
+    "before": "equilibrium",
+    "after": "price floor",
+    "holds_up": true
+   },
+   {
+    "before": "quantity supplied",
+    "after": "supply curve",
+    "holds_up": true
+   },
+   {
+    "before": "quantity demanded",
+    "after": "shift in demand",
+    "holds_up": true
+   },
+   {
+    "before": "price",
+    "after": "supply",
+    "holds_up": true
+   },
+   {
+    "before": "price",
+    "after": "price control",
+    "holds_up": true
+   },
+   {
+    "before": "price",
+    "after": "total surplus",
+    "holds_up": true
+   },
+   {
+    "before": "price",
+    "after": "consumer surplus",
+    "holds_up": true
+   },
+   {
+    "before": "price",
+    "after": "producer surplus",
+    "holds_up": true
+   }
+  ]
+ },
+ {
+  "subject": "phys",
+  "provider": "groq",
+  "tokens": 2297,
+  "pairs_returned": 34,
+  "links": [
+   {
+    "before": "nonconservative force",
+    "after": "mechanical energy",
+    "holds_up": false
+   },
+   {
+    "before": "energy",
+    "after": "power",
+    "holds_up": true
+   },
+   {
+    "before": "work-energy theorem",
+    "after": "conservation of mechanical energy",
+    "holds_up": true
+   },
+   {
+    "before": "friction",
+    "after": "potential energy",
+    "holds_up": false
+   },
+   {
+    "before": "friction",
+    "after": "power",
+    "holds_up": false
+   },
+   {
+    "before": "potential energy",
+    "after": "conservation of mechanical energy",
+    "holds_up": true
+   },
+   {
+    "before": "potential energy",
+    "after": "mechanical energy",
+    "holds_up": true
+   },
+   {
+    "before": "kinetic energy",
+    "after": "work-energy theorem",
+    "holds_up": true
+   },
+   {
+    "before": "kinetic energy",
+    "after": "conservation of mechanical energy",
+    "holds_up": true
+   },
+   {
+    "before": "energy",
+    "after": "efficiency",
+    "holds_up": true
+   }
+  ]
+ },
+ {
+  "subject": "psy",
+  "provider": "groq",
+  "tokens": 3637,
+  "pairs_returned": 33,
+  "links": [
+   {
+    "before": "recall",
+    "after": "explicit memory",
+    "holds_up": true
+   },
+   {
+    "before": "primary reinforcer",
+    "after": "secondary reinforcer",
+    "holds_up": true
+   },
+   {
+    "before": "reinforcement",
+    "after": "variable ratio reinforcement schedule",
+    "holds_up": true
+   },
+   {
+    "before": "operant conditioning",
+    "after": "extinction",
+    "holds_up": true
+   },
+   {
+    "before": "operant conditioning",
+    "after": "shaping",
+    "holds_up": true
+   },
+   {
+    "before": "operant conditioning",
+    "after": "observational learning",
+    "holds_up": true
+   },
+   {
+    "before": "storage",
+    "after": "recall",
+    "holds_up": true
+   },
+   {
+    "before": "storage",
+    "after": "recognition",
+    "holds_up": true
+   },
+   {
+    "before": "storage",
+    "after": "relearning",
+    "holds_up": true
+   },
+   {
+    "before": "recall",
+    "after": "false memory syndrome",
+    "holds_up": true
+   },
+   {
+    "before": "recall",
+    "after": "proactive interference",
+    "holds_up": true
+   },
+   {
+    "before": "recall",
+    "after": "retroactive interference",
+    "holds_up": true
+   },
+   {
+    "before": "memory",
+    "after": "retrograde amnesia",
+    "holds_up": true
+   },
+   {
+    "before": "memory",
+    "after": "transience",
+    "holds_up": true
+   }
+  ]
+ }
+]

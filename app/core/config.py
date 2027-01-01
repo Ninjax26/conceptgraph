@@ -292,6 +292,8 @@ class Settings(BaseSettings):
         le=24,
         alias="GRAPH_MAX_BATCHES",
     )
+    # One request per run that looks only for which concept comes first.
+    graph_prerequisite_pass_enabled: bool = Field(default=True, alias="GRAPH_PREREQUISITE_PASS_ENABLED")
     graph_global_linking_enabled: bool = Field(
         default=True,
         alias="GRAPH_GLOBAL_LINKING_ENABLED",

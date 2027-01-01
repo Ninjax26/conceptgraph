@@ -20,7 +20,7 @@ class GraphResultMetadataTests(unittest.TestCase):
             "graph_provider_limited": False, "graph_extraction_budget_applied": False,
             "graph_global_linking_attempted": False, "graph_global_linking_succeeded": False,
             "graph_global_linking_processed": False, "graph_relationship_pass_version": 0,
-            "graph_checkpointed_batches": 0, "graph_failed_sections": [],
+            "graph_prerequisites_added": 0, "graph_checkpointed_batches": 0, "graph_failed_sections": [],
             "graph_batch_diagnostics": [],
         })
 
